@@ -17,7 +17,7 @@
    ```powershell
    irm https://raw.githubusercontent.com/osamaeldegwy37-cpu/Elite-academy-/claude/charming-thompson-peggsc/setup/install.ps1 | iex
    ```
-3. استني لحد ما تظهر كلمة **"خلصنا 🎉"**. السكريبت هيسطّب Git وNode.js وffmpeg لو مش موجودين، وبعدها Gemini CLI، وبعدها هيجيب الموظفين.
+3. استني لحد ما تظهر كلمة **DONE**. السكريبت هيسطّب Node.js وGit لوحده لو مش موجودين (لو ظهرت شاشة صلاحيات دوسي Yes)، وبعدها Gemini CLI، وبعدها هيجيب الموظفين. رسايل السكريبت بالإنجليزي لأن PowerShell مش بيعرض عربي.
 
 > لو ظهرت رسالة إن تشغيل السكريبتات ممنوع، اكتبي الأول:
 > `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` ووافقي، وبعدها جربي تاني.
