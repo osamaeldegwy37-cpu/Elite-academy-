@@ -1,7 +1,7 @@
 # Social pages + file uploads: design
 
 Date: 2026-12-14
-Status: draft, awaiting owner approval
+Status: approved by owner 2026-12-14
 
 ## Intent / why
 
@@ -210,6 +210,8 @@ first, then sends the message with the files attached. Each chip has "احفظ �
   switches it).
 - Upload images/files/templates for the team.
 - Facebook, Instagram, TikTok.
+- Shifts make images and carousels only. Videos (reels, TikTok) only when he orders them in chat. So TikTok is not in
+  the shift loop; it is used for chat orders.
 
 ## Calls we made (owner can change)
 
