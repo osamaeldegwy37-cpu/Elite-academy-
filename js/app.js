@@ -161,8 +161,11 @@ $('#chatInput').addEventListener('keydown', ev => { if (ev.key === 'Enter' && !e
 $('#chatInput').addEventListener('input', ev => { ev.target.style.height = 'auto'; ev.target.style.height = Math.min(ev.target.scrollHeight, 140) + 'px'; });
 
 function toast(msg, ms = 1600) {
-  const t = $('#toast'); t.textContent = msg; t.hidden = false;
-  clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), ms);
+  const t = toast.el ||= $('#toast'); t.textContent = msg; t.hidden = false;
+  // لو في شيت مفتوح، التوست يظهر فوقه مش وراه (ويرجع للصفحة لما الشيت يتقفل)
+  const host = document.querySelector('dialog[open]') || document.body;
+  if (t.parentElement !== host) host.append(t);
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; document.body.append(t); }, ms);
 }
 
 async function copy(text) {

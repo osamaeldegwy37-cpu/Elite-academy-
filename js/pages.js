@@ -1,5 +1,5 @@
 // تبويب "صفحاتي": الصفحات المتربطة، القواعد، الكروت اللي مستنية موافقتك، وسجل الشغل
-import { metaLoginUrl, tiktokLoginUrl, redirectFor, rulesToForm, formToRules, statusLabel, cairoLocalToIso, isoToCairoLocal } from './social.js';
+import { metaLoginUrl, tiktokLoginUrl, redirectFor, rulesToForm, formToRules, rulesProblem, statusLabel, cairoLocalToIso, isoToCairoLocal } from './social.js';
 
 const ICON = { facebook: '📘', instagram: '📸', tiktok: '🎵' };
 const PLATFORM = { facebook: 'فيسبوك', instagram: 'انستجرام', tiktok: 'تيك توك' };
@@ -132,6 +132,8 @@ export function makePages({ $, getBackend, esc, toast, fileHtml, cfg, sheet }) {
       const same = !!(fb && form.elements.same.checked);
       const data = Object.fromEntries([...fd.entries()].filter(([k]) => k !== 'days'));
       const rules = same ? (a.rules || {}) : formToRules({ ...data, days: fd.getAll('days'), useTemplates: form.elements.useTemplates.checked });
+      const bad = same ? null : rulesProblem(rules);
+      if (bad) return toast(bad);
       sheet.close();
       act(() => getBackend().saveRules(a.id, rules, same ? fb.id : null), 'اتحفظت القواعد ✓');
     });

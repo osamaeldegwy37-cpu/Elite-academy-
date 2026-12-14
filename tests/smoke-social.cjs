@@ -199,6 +199,13 @@ const toastText = p => p.waitForSelector('#toast:not([hidden])').then(() => p.te
     await p.waitForFunction(() => document.querySelector('#teamToggle').textContent.includes('شغّل'));
 
     await p.click('[data-rules="fb"]');
+    await p.fill('#rulesForm [name=from]', '22:00'); await p.fill('#rulesForm [name=to]', '10:00');
+    await p.click('#rulesForm button[type=submit]');
+    await toastHas(p, /قبل/);
+    assert.equal(await p.evaluate(() => document.querySelector('#sheet').open), true, 'sheet stays open to fix it');
+    assert.equal(await p.evaluate(() => { const t = document.querySelector('#toast'), r = t.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t.contains(hit); }), true, 'toast visible above the open sheet');
+    await p.fill('#rulesForm [name=from]', '10:00'); await p.fill('#rulesForm [name=to]', '22:00');
     await p.fill('#rulesForm [name=perDay]', '3');
     await p.selectOption('#rulesForm [name=mode]', 'auto');
     await p.fill('#rulesForm [name=pillars]', 'نصايح\nعروض');

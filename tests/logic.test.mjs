@@ -37,7 +37,7 @@ test('fillPrompt with empty profile uses neutral text', () => {
 });
 
 // ---------- صفحاتي ----------
-import { metaLoginUrl, tiktokLoginUrl, redirectFor, rulesToForm, formToRules, statusLabel, cairoLocalToIso, isoToCairoLocal, DEFAULT_RULES as APP_RULES } from '../js/social.js';
+import { metaLoginUrl, tiktokLoginUrl, redirectFor, rulesToForm, formToRules, rulesProblem, statusLabel, cairoLocalToIso, isoToCairoLocal, DEFAULT_RULES as APP_RULES } from '../js/social.js';
 import { DEFAULT_RULES as WORKER_RULES } from '../worker/social/rules.mjs';
 
 test('metaLoginUrl encodes redirect, state and scopes', () => {
@@ -80,4 +80,11 @@ test('Cairo local time ↔ ISO (winter and summer)', () => {
   assert.equal(cairoLocalToIso('2026-07-15T18:00'), '2026-07-15T15:00:00.000Z');
   assert.equal(isoToCairoLocal('2026-12-15T16:00:00.000Z'), '2026-12-15T18:00');
   assert.equal(cairoLocalToIso(''), null);
+});
+
+test('rulesProblem flags a posting window that ends before it starts', () => {
+  assert.equal(rulesProblem({ ...APP_RULES, from: '10:00', to: '22:00' }), null);
+  assert.match(rulesProblem({ ...APP_RULES, from: '22:00', to: '10:00' }), /قبل/);
+  assert.match(rulesProblem({ ...APP_RULES, from: '12:00', to: '12:00' }), /قبل/);
+  assert.equal(rulesProblem({ ...APP_RULES, mode: 'off', from: '22:00', to: '10:00' }), null, 'stopped page needs no window');
 });

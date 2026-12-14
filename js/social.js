@@ -39,6 +39,12 @@ export function formToRules(f) {
   return out;
 }
 
+// غلطة في القواعد تخلي الصفحة ماتنزلش حاجة أبداً
+export function rulesProblem(r) {
+  if (r.mode !== 'off' && r.from >= r.to) return 'ساعة البداية لازم تبقى قبل ساعة النهاية';
+  return null;
+}
+
 export function statusLabel(t, post = {}) {
   if (t.status === 'published') return 'منشور ✓';
   if (t.status === 'draft_sent') return 'مسودة على تيك توك — انشره من التطبيق';
