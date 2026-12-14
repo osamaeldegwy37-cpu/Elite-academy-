@@ -69,7 +69,8 @@ ai-company/
 |--------|---------|
 | تطبيق مكتب الشركة واستضافته | مجاني (GitHub Pages) |
 | الأدوات العشرة | مجانية ومفتوحة المصدر |
-| Gemini CLI بحساب جيميل | مجاني، بس ليه حد يومي للاستخدام |
+| Claude Code | ضمن اشتراك Claude (Pro أو Max) |
+| Gemini CLI (بديل اختياري) | مجاني بحد يومي |
 | ffmpeg وBlender وGIMP | مجانية |
 
 **حاجات لازم تعرفيها:**
@@ -78,6 +79,6 @@ ai-company/
 - المحاسب (context-mode) بيوفّر استهلاك كتير، فاطلبي تفعيله في الشغل الطويل.
 
 ## مشاكل شائعة
-- **`gemini` مش معروف:** اقفلي PowerShell أو Terminal وافتحيه تاني. ولو لسه، اكتبي `npm install -g @google/gemini-cli`.
+- **`claude` مش معروف:** اقفلي PowerShell وافتحيه تاني. ولو لسه، اكتبي `irm https://claude.ai/install.ps1 | iex`.
 - **المونتير بيقول ffmpeg مش موجود:** على ويندوز اكتبي `winget install Gyan.FFmpeg`، وعلى ماك `brew install ffmpeg`.
 - **عايزة تحدّثي الموظفين:** شغّلي سكريبت التسطيب تاني. هو مش بيمسح شغلك، بس بيحدّث الأدوات.
