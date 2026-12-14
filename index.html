@@ -39,6 +39,9 @@
       <div id="chatOn">
         <div id="chatList" class="chat" aria-live="polite"></div>
         <form id="chatForm" class="chat-form">
+          <div id="chatChips" class="chips-row"></div>
+          <button type="button" class="btn ghost attach" id="chatAttach" aria-label="ضيف ملفات" title="ضيف صور أو ملفات أو تمبلت">📎</button>
+          <input type="file" id="chatFiles" multiple hidden accept="image/*,video/*,application/pdf,.zip,.psd,.ai,.fig,.ttf,.otf,.svg">
           <textarea id="chatInput" rows="1" placeholder="اكتب طلبك… مثلاً: عايز ٣ بوستات وريل لعرض رمضان"></textarea>
           <button class="btn" id="chatSend" aria-label="إرسال">إرسال</button>
         </form>
@@ -67,6 +70,13 @@
         <button class="btn">احفظ</button>
         <span id="savedMsg" class="saved" hidden>اتحفظ ✓</span>
       </form>
+      <div class="card form" id="library" style="margin-top:12px" hidden>
+        <h2>ملفات البراند</h2>
+        <p class="muted">التمبلت واللوجو والخطوط اللي الفريق يمشي عليها في كل شغله.</p>
+        <div id="libGrid" class="lib-grid"></div>
+        <label class="btn ghost" for="libFile">+ ضيف ملف</label>
+        <input type="file" id="libFile" hidden accept="image/*,video/*,application/pdf,.zip,.psd,.ai,.fig,.ttf,.otf,.svg">
+      </div>
       <div class="card form" style="margin-top:12px">
         <h2>حسابي</h2>
         <p class="muted">داخل باسم: <b id="whoami"></b></p>
