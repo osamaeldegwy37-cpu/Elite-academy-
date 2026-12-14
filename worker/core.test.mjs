@@ -4,26 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { makeWorker } from './core.mjs';
-
-// قاعدة بيانات وهمية في الذاكرة بنفس شكل استدعاءات supabase-js
-function fakeDb(seed) {
-  const db = { messages: [], tasks: [], profile: [{ id: 1, brand: 'Elite' }], uploads: [], ...seed };
-  const from = table => {
-    const st = { op: 'select', f: [] };
-    const match = r => st.f.every(([c, v]) => r[c] === v);
-    const run = () => {
-      const rows = db[table];
-      if (st.op === 'select') { let out = rows.filter(match); if (st.order) out = [...out].sort((a, b) => (a[st.order] > b[st.order] ? 1 : -1)); if (st.limit) out = out.slice(0, st.limit); return { data: st.single ? out[0] ?? null : out, error: null }; }
-      if (st.op === 'insert') { (Array.isArray(st.v) ? st.v : [st.v]).forEach(v => rows.push({ ...v })); return { data: null, error: null }; }
-      if (st.op === 'update') { const hit = rows.filter(match); hit.forEach(r => Object.assign(r, st.v)); return { data: st.ret ? hit : null, error: null }; }
-    };
-    const a = { select() { if (st.op === 'update') st.ret = true; else st.op = 'select'; return a; }, insert(v) { st.op = 'insert'; st.v = v; return a; },
-      update(v) { st.op = 'update'; st.v = v; return a; }, eq(c, v) { st.f.push([c, v]); return a; }, order(c) { st.order = c; return a; },
-      limit(n) { st.limit = n; return a; }, maybeSingle() { st.single = true; return Promise.resolve(run()); }, then(r, j) { return Promise.resolve(run()).then(r, j); } };
-    return a;
-  };
-  return { db, from, storage: { from: () => ({ upload: async (path, buf, o) => { db.uploads.push({ path, size: buf.length, type: o.contentType }); return { error: null }; } }) } };
-}
+import { fakeDb } from './test-helpers.mjs';
 
 const PLAN = JSON.stringify({ reply: 'تمام، هنعمل الحملة', tasks: [
   { employee_id: 'researcher', title: 'أفكار رمضان', prompt: 'ابحث' },
