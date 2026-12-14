@@ -16,31 +16,50 @@ export function listFiles(dir) {
 
 const check = ({ error }) => { if (error) throw error; };
 
+// بينزّل ملف من التخزين لو مش موجود عندنا
+export async function downloadTo(sb, bucket, path, dest, log = () => {}) {
+  if (existsSync(dest)) return true;
+  const { data, error } = await sb.storage.from(bucket).download(path);
+  if (error || !data) { log('تحميل ملف فشل'); return false; }
+  mkdirSync(join(dest, '..'), { recursive: true });
+  writeFileSync(dest, Buffer.from(await data.arrayBuffer()));
+  return true;
+}
+
+// مكتبة البراند → WORK/brand/library/
+export async function syncLibrary(sb, WORK, log = () => {}) {
+  const library = [];
+  const { data: lib } = await sb.from('library_files').select('*').order('created_at');
+  for (const l of lib || []) {
+    const rel = join('brand', 'library', safeName(basename(l.path)));
+    if (await downloadTo(sb, 'uploads', l.path, join(WORK, rel), log)) library.push({ path: rel, label: l.label || '' });
+  }
+  return library;
+}
+
+// بيرفع كل ملفات فولدر على التخزين ويرجّع قايمتها
+export async function uploadDir(sb, dir, prefix, log = () => {}) {
+  const uploaded = [];
+  for (const [i, f] of listFiles(dir).entries()) {
+    const name = f.split(/[\\/]/).pop();
+    const path = `${prefix}/${i + 1}-${safeName(name)}`;
+    const { error } = await sb.storage.from('outputs').upload(path, readFileSync(f), { contentType: contentType(f), upsert: true });
+    if (!error) uploaded.push({ path, name, type: contentType(f) }); else log('رفع ملف فشل:', error.message);
+  }
+  return uploaded;
+}
+
 export function makeWorker({ sb, runClaude, WORK, log = () => {} }) {
   const say = async (content, extra = {}) => check(await sb.from('messages').insert({ role: 'assistant', content, status: 'done', ...extra }));
-
-  async function download(bucket, path, dest) {
-    if (existsSync(dest)) return true;
-    const { data, error } = await sb.storage.from(bucket).download(path);
-    if (error || !data) { log('تحميل ملف فشل'); return false; }
-    mkdirSync(join(dest, '..'), { recursive: true });
-    writeFileSync(dest, Buffer.from(await data.arrayBuffer()));
-    return true;
-  }
 
   // ملفات الرسالة → WORK/input/<id>/ ، ومكتبة البراند → WORK/brand/library/
   async function prepareFiles(msg) {
     const attached = [];
     for (const f of Array.isArray(msg.files) ? msg.files : []) {
       const rel = join('input', String(msg.id), safeName(f.name || basename(f.path)));
-      if (await download(f.bucket || 'uploads', f.path, join(WORK, rel))) attached.push({ rel, file: { path: f.path, name: f.name, type: f.type, bucket: f.bucket || 'uploads' } });
+      if (await downloadTo(sb, f.bucket || 'uploads', f.path, join(WORK, rel), log)) attached.push({ rel, file: { path: f.path, name: f.name, type: f.type, bucket: f.bucket || 'uploads' } });
     }
-    const library = [];
-    const { data: lib } = await sb.from('library_files').select('*').order('created_at');
-    for (const l of lib || []) {
-      const rel = join('brand', 'library', safeName(basename(l.path)));
-      if (await download('uploads', l.path, join(WORK, rel))) library.push({ path: rel, label: l.label || '' });
-    }
+    const library = await syncLibrary(sb, WORK, log);
     return { attached, library };
   }
 
@@ -97,15 +116,7 @@ export function makeWorker({ sb, runClaude, WORK, log = () => {} }) {
       try { result = await runClaude(buildTaskPrompt(row, { outDir, previous: done, files: attachedRel, library }), {}); }
       catch (e) { ok = false; result = `حصلت مشكلة: ${String(e.message).slice(0, 400)}`; }
 
-      const files = [];
-      listFiles(join(WORK, outDir)).forEach((f, i) => files.push({ f, i }));
-      const uploaded = [];
-      for (const { f, i } of files) {
-        const name = f.split(/[\\/]/).pop();
-        const path = `${row.id}/${i + 1}-${safeName(name)}`;
-        const { error } = await sb.storage.from('outputs').upload(path, readFileSync(f), { contentType: contentType(f), upsert: true });
-        if (!error) uploaded.push({ path, name, type: contentType(f) }); else log('رفع ملف فشل:', error.message);
-      }
+      const uploaded = await uploadDir(sb, join(WORK, outDir), row.id, log);
       candidates.push(...uploaded.map(u => ({ ...u, bucket: 'outputs' })));
       check(await sb.from('tasks').update({ status: ok ? 'done' : 'todo', result, files: uploaded }).eq('id', row.id));
       await say(`${ok ? '✅' : '⚠️'} ${who} — ${row.title}\n\n${result}`, { files: uploaded, task_id: row.id });

@@ -91,5 +91,26 @@ export function makePublisher({ sb, meta, tiktok, now = () => new Date(), log = 
     return { published, failed };
   }
 
-  return { duePosts, publishPost, readToken };
+  // الردود اللي صاحب الشركة وافق عليها
+  async function sendApprovedReplies() {
+    const { data } = await sb.from('comment_replies').select('*').eq('status', 'approved');
+    let sent = 0;
+    for (const r of data || []) {
+      const { data: acc } = await sb.from('social_accounts').select('*').eq('id', r.account_id).maybeSingle();
+      if (!acc) continue;
+      try {
+        await meta.reply({ platform: acc.platform, commentId: r.comment_id, token: await readToken(acc), text: r.reply_text });
+        check(await sb.from('comment_replies').update({ status: 'sent' }).eq('id', r.id));
+        await sb.from('activity').insert({ account_id: acc.id, kind: 'reply', summary: `رد على كومنت في ${acc.name}` });
+        sent++;
+      } catch (e) {
+        await sb.from('comment_replies').update({ status: 'failed' }).eq('id', r.id);
+        if (e.isAuth) await sb.from('social_accounts').update({ status: 'needs_reconnect' }).eq('id', acc.id);
+        log('⚠️ إرسال رد فشل', r.id);
+      }
+    }
+    return sent;
+  }
+
+  return { duePosts, publishPost, readToken, counts, sendApprovedReplies };
 }
