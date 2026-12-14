@@ -24,7 +24,7 @@ async function copy(text) {
     const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select();
     document.execCommand('copy'); ta.remove();
   }
-  toast('اتنسخ ✓ الزقيه في Claude');
+  toast('اتنسخ ✓ الزقه في Claude');
 }
 
 /* ---------- الفريق ---------- */
@@ -136,8 +136,8 @@ function showLock() {
   document.body.classList.add('locked');
   $('#lockTitle').textContent = first ? 'إنشاء حساب للتطبيق' : 'تسجيل الدخول';
   $('#lockHint').textContent = first
-    ? 'أول مرة على الجهاز ده: اختاري اسم مستخدم وباسورد (٦ حروف أو أكتر). هتحتاجيهم كل ما تفتحي التطبيق.'
-    : 'ادخلي باسم المستخدم والباسورد بتوعك.';
+    ? 'أول مرة على الجهاز ده: اختار اسم مستخدم وباسورد (٦ حروف أو أكتر). هتحتاجهم كل ما تفتح التطبيق.'
+    : 'ادخل باسم المستخدم والباسورد بتوعك.';
   $('#lockPass2Row').hidden = !first;
   $('#lockPass').autocomplete = first ? 'new-password' : 'current-password';
   $('#lockBtn').textContent = first ? 'إنشاء الحساب' : 'دخول';
@@ -159,7 +159,7 @@ $('#lockForm').addEventListener('submit', async ev => {
   $('#lockBtn').disabled = true;
   try {
     if (!hasAccount(store)) {
-      if (!u.trim()) return lockErr('اكتبي اسم مستخدم.');
+      if (!u.trim()) return lockErr('اكتب اسم مستخدم.');
       if (p.length < 6) return lockErr('الباسورد لازم يكون ٦ حروف أو أكتر.');
       if (p !== $('#lockPass2').value) return lockErr('الباسوردين مش زي بعض.');
       await createAccount(store, u, p);
@@ -168,14 +168,14 @@ $('#lockForm').addEventListener('submit', async ev => {
     }
     setLoggedIn(store); unlock();
   } catch {
-    lockErr('المتصفح ده مش بيدعم تسجيل الدخول. افتحي التطبيق من لينك https.');
+    lockErr('المتصفح ده مش بيدعم تسجيل الدخول. افتح التطبيق من لينك https.');
   } finally { $('#lockBtn').disabled = false; }
 });
 $('#forgotBtn').addEventListener('click', () => {
   const box = $('#lockErr');
   if (box.dataset.confirm !== '1') {
     box.dataset.confirm = '1';
-    return lockErr('مفيش طريقة نرجّع بيها الباسورد. لو دوستي "نسيت الباسورد؟" تاني، هيتمسح الحساب وكل المهام وبيانات البراند من الجهاز ده، وتعملي حساب جديد.');
+    return lockErr('مفيش طريقة نرجّع بيها الباسورد. لو دوست "نسيت الباسورد؟" تاني، هيتمسح الحساب وكل المهام وبيانات البراند من الجهاز ده، وتعمل حساب جديد.');
   }
   box.dataset.confirm = ''; resetAll(store); showLock();
 });

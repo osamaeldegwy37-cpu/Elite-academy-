@@ -19,16 +19,16 @@ say() { printf '\n\033[1;32m▶ %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m! %s\033[0m\n' "$*"; }
 
 say "بنتأكد من البرامج الأساسية"
-command -v git >/dev/null || { warn "Git مش متسطّب. سطّبيه الأول: https://git-scm.com"; exit 1; }
+command -v git >/dev/null || { warn "Git مش متسطّب. سطّبه الأول: https://git-scm.com"; exit 1; }
 if ! command -v node >/dev/null; then
-  warn "Node.js مش متسطّب. نزّلي نسخة LTS من https://nodejs.org وشغّلي السكريبت تاني."; exit 1
+  warn "Node.js مش متسطّب. نزّل نسخة LTS من https://nodejs.org وشغّل السكريبت تاني."; exit 1
 fi
 
 if [ "${SKIP_BRAIN:-0}" != "1" ]; then
   if [ "${AI_BRAIN:-claude}" = "gemini" ]; then
-    command -v gemini >/dev/null || npm install -g @google/gemini-cli || warn "جرّبي: sudo npm install -g @google/gemini-cli"
+    command -v gemini >/dev/null || npm install -g @google/gemini-cli || warn "جرّب: sudo npm install -g @google/gemini-cli"
   elif command -v claude >/dev/null; then say "Claude Code موجود ✓"
-  else say "بنسطّب Claude Code (العقل؛ بيشتغل باشتراك Claude)"; curl -fsSL https://claude.ai/install.sh | bash || warn "التسطيب فشل. جرّبي: curl -fsSL https://claude.ai/install.sh | bash"
+  else say "بنسطّب Claude Code (العقل؛ بيشتغل باشتراك Claude)"; curl -fsSL https://claude.ai/install.sh | bash || warn "التسطيب فشل. جرّب: curl -fsSL https://claude.ai/install.sh | bash"
   fi
 fi
 
@@ -55,8 +55,8 @@ say "خلصنا 🎉"
 cat <<MSG
 الخطوة الجاية:
   1) cd "$DIR/work"
-  2) اكتبي: claude   (أول مرة سجّلي دخول بحساب Claude بتاعك - Pro أو Max)
-  3) الزقي أي أمر جاهز من تطبيق "مكتب الشركة"
+  2) اكتب: claude   (أول مرة سجّل دخول بحساب Claude بتاعك - Pro أو Max)
+  3) الزق أي أمر جاهز من تطبيق "مكتب الشركة"
 المشرف (Orca): https://orca.dev  —  الريموت (T3 Code): https://t3.codes/download وتطبيق الموبايل من المتجر
-وكمان املي بيانات البراند في: $DIR/work/brand.md
+وكمان املا بيانات البراند في: $DIR/work/brand.md
 MSG
