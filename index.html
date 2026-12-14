@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>مكتب الشركة</title>
+  <meta name="theme-color" content="#0e1013">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="logo"><span class="dot"></span> مكتب الشركة</div>
+    <div class="sub" id="brandLine">فريق الذكاء الاصطناعي للسوشيال ميديا</div>
+  </header>
+
+  <main>
+    <section id="tab-team" class="tab active" aria-label="الفريق"></section>
+
+    <section id="tab-board" class="tab" aria-label="المهام">
+      <form id="taskForm" class="card add-task">
+        <input id="taskTitle" placeholder="مهمة جديدة… مثلاً: ٣ بوستات عن العرض" autocomplete="off">
+        <select id="taskEmp" aria-label="الموظف"></select>
+        <button class="btn">أضف</button>
+      </form>
+      <div class="board" id="board"></div>
+    </section>
+
+    <section id="tab-brand" class="tab" aria-label="البراند">
+      <form id="profileForm" class="card form">
+        <h2>بيانات البراند</h2>
+        <p class="muted">بتتحط تلقائياً في كل الأوامر الجاهزة. متخزنة على جهازك بس.</p>
+        <label>اسم البراند <input name="brand" placeholder="مثلاً: Elite Academy"></label>
+        <label>المجال <input name="niche" placeholder="مثلاً: التعليم والكورسات"></label>
+        <label>الجمهور <input name="audience" placeholder="مثلاً: طلبة الجامعة في مصر"></label>
+        <label>المنصات <input name="platform" placeholder="مثلاً: إنستجرام وتيك توك"></label>
+        <button class="btn">احفظ</button>
+        <span id="savedMsg" class="saved" hidden>اتحفظ ✓</span>
+      </form>
+    </section>
+
+    <section id="tab-start" class="tab" aria-label="ابدأ">
+      <div class="card prose">
+        <h2>ازاي الشركة بتشتغل؟</h2>
+        <ol>
+          <li><b>اللابتوب هو المكتب.</b> الموظفين أدوات مجانية بتشتغل جوه مساعد ذكاء اصطناعي على اللابتوب.</li>
+          <li><b>العقل مجاني:</b> بنستخدم <b>Gemini CLI</b> من جوجل بحساب جيميل عادي ومن غير فلوس. ولو حبيتي بعدين، تقدري تحوّلي لـ Claude Code باشتراك.</li>
+          <li><b>سطّبي مرة واحدة:</b> شغّلي سكريبت التسطيب، وهو هيجيب الموظفين العشرة ويجهز فولدر الشركة.</li>
+          <li><b>اشتغلي:</b> افتحي فولدر <code>ai-company/work</code>، اكتبي <code>gemini</code>، والزقي أي أمر جاهز من صفحة الفريق.</li>
+          <li><b>من الموبايل:</b> التطبيق ده بيتسطّب على الموبايل للأوامر والمهام. وعشان تشغّلي الفريق نفسه من برة البيت استخدمي "الريموت" (t3code)، بشرط إن اللابتوب يفضل مفتوح.</li>
+        </ol>
+        <a class="btn" href="https://github.com/osamaeldegwy37-cpu/Elite-academy-/blob/claude/charming-thompson-peggsc/setup/GUIDE-AR.md" target="_blank" rel="noopener">دليل التسطيب خطوة بخطوة</a>
+        <h3>تسطيب التطبيق على الموبايل</h3>
+        <p class="muted">أندرويد: افتحي الصفحة من Chrome ← القايمة ⋮ ← "إضافة إلى الشاشة الرئيسية". آيفون: من Safari ← زرار المشاركة ← "إضافة إلى الشاشة الرئيسية".</p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabs" role="tablist">
+    <button data-tab="team" class="active">👥<span>الفريق</span></button>
+    <button data-tab="board">📋<span>المهام</span></button>
+    <button data-tab="brand">🏷️<span>البراند</span></button>
+    <button data-tab="start">🚀<span>ابدأ</span></button>
+  </nav>
+
+  <dialog id="sheet"></dialog>
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
