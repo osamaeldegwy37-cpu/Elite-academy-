@@ -5,7 +5,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { claudeArgs, resultText } from './lib.mjs';
-import { makeWorker, isPending } from './core.mjs';
+import { makeWorker, isPending, shiftDue } from './core.mjs';
 import { makeMeta } from './social/meta.mjs';
 import { makeTikTok } from './social/tiktok.mjs';
 import { makePublisher } from './social/publish.mjs';
@@ -52,8 +52,10 @@ async function main() {
     catch (e) { log('النشر وقف:', String(e.message).slice(0, 120)); }
     return n > 0;
   };
-  if (SHIFT) {
+  // الشيفت بيتحدد من قاعدة البيانات (آخر شيفت امتى) عشان مايضيعش لو التشغيلات اتأخرت في الطابور
+  if (SHIFT || (ONCE && await shiftDue(sb))) {
     log('🕑 بداية الشيفت');
+    await sb.from('activity').insert({ kind: 'shift', summary: '🕑 شيفت الفريق بدأ' });
     const r = await makeShift({ sb, meta: makeMeta(), publisher, runClaude, WORK, log }).run();
     log(`الشيفت خلص: ${r.replies} رد، ${r.proposals} بوست، ${r.published} اتنشر`);
   }

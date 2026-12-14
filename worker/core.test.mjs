@@ -133,7 +133,21 @@ test('direct order failing review stays proposed with reasons', async () => {
   assert.ok(r.sb.db.messages.some(m => m.content.includes('فيه سعر')));
 });
 
-import { isPending } from './core.mjs';
+import { isPending, shiftDue } from './core.mjs';
+test('a shift is due in working hours when a page is connected and no shift ran in the last 2 hours', async () => {
+  const now = new Date('2026-12-14T10:00:00Z'); // 12:00 القاهرة
+  const acc = [{ id: 'a', status: 'connected' }];
+  const ago = m => new Date(now - m * 60000).toISOString();
+  assert.equal(await shiftDue(fakeDb({ social_accounts: acc, activity: [] }), now), true);
+  assert.equal(await shiftDue(fakeDb({ social_accounts: acc, activity: [{ kind: 'shift', created_at: ago(60) }] }), now), false);
+  assert.equal(await shiftDue(fakeDb({ social_accounts: acc, activity: [{ kind: 'shift', created_at: ago(120) }] }), now), true);
+  assert.equal(await shiftDue(fakeDb({ social_accounts: acc, activity: [{ kind: 'reply', created_at: ago(5) }] }), now), true);
+  assert.equal(await shiftDue(fakeDb({ social_accounts: acc, activity: [] }), new Date('2026-12-14T04:00:00Z')), false); // 6 الصبح
+  assert.equal(await shiftDue(fakeDb({ social_accounts: [], activity: [] }), now), false);
+  assert.equal(await shiftDue(fakeDb({ social_accounts: [{ id: 'a', status: 'needs_reconnect' }], activity: [] }), now), false);
+  assert.equal(await isPending(fakeDb({ social_accounts: acc, activity: [] }), now), true);
+});
+
 test('check is pending when a post is approved, a scheduled post is due, or a reply is approved', async () => {
   const now = new Date('2026-12-14T10:00:00Z');
   assert.equal(await isPending(fakeDb({ posts: [], comment_replies: [] }), now), false);

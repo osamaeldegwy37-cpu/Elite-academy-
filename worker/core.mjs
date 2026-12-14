@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync, statSync, mkdirSync, existsSync, writeFileSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { effectiveRules } from './social/rules.mjs';
+import { effectiveRules, shiftHours } from './social/rules.mjs';
 import { buildPackPrompt, parsePack, buildReviewPrompt, parseReview } from './social/review.mjs';
 import { buildPlanPrompt, parsePlan, buildTaskPrompt, contentType, safeName, memberById } from './lib.mjs';
 
@@ -148,10 +148,20 @@ export function makeWorker({ sb, runClaude, WORK, log = () => {} }) {
 }
 
 // فيه شغل مستني؟ (رسالة جديدة، بوست اتوافق عليه أو جه ميعاده، رد اتوافق عليه)
+const has = async q => { const { data, error } = await q; return !error && (data || []).length > 0; };
+export const SHIFT_GAP_MIN = 115;
+// الشيفت مستحق: في مواعيد الشغل، وفي صفحة متربطة، ومفيش شيفت اشتغل آخر ساعتين تقريباً
+export async function shiftDue(sb, now = new Date()) {
+  if (!shiftHours(now)) return false;
+  if (!(await has(sb.from('social_accounts').select('id').eq('status', 'connected').limit(1)))) return false;
+  const since = new Date(now.getTime() - SHIFT_GAP_MIN * 60000).toISOString();
+  return !(await has(sb.from('activity').select('id').eq('kind', 'shift').gte('created_at', since).limit(1)));
+}
+
 export async function isPending(sb, now = new Date()) {
-  const has = async q => { const { data, error } = await q; return !error && (data || []).length > 0; };
   if (await has(sb.from('messages').select('id').eq('role', 'user').eq('status', 'new').limit(1))) return true;
   if (await has(sb.from('posts').select('id').eq('status', 'approved').limit(1))) return true;
   if (await has(sb.from('posts').select('id').eq('status', 'scheduled').lte('scheduled_at', now.toISOString()).limit(1))) return true;
-  return has(sb.from('comment_replies').select('id').eq('status', 'approved').limit(1));
+  if (await has(sb.from('comment_replies').select('id').eq('status', 'approved').limit(1))) return true;
+  return shiftDue(sb, now);
 }
