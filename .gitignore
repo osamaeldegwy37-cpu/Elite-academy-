@@ -36,3 +36,4 @@ google-services.json
 # worker secrets & deps
 worker/.env
 worker/node_modules/
+.superpowers/
