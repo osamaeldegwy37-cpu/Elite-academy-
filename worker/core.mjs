@@ -146,3 +146,12 @@ export function makeWorker({ sb, runClaude, WORK, log = () => {} }) {
   }
   return { tick, handle };
 }
+
+// فيه شغل مستني؟ (رسالة جديدة، بوست اتوافق عليه أو جه ميعاده، رد اتوافق عليه)
+export async function isPending(sb, now = new Date()) {
+  const has = async q => { const { data, error } = await q; return !error && (data || []).length > 0; };
+  if (await has(sb.from('messages').select('id').eq('role', 'user').eq('status', 'new').limit(1))) return true;
+  if (await has(sb.from('posts').select('id').eq('status', 'approved').limit(1))) return true;
+  if (await has(sb.from('posts').select('id').eq('status', 'scheduled').lte('scheduled_at', now.toISOString()).limit(1))) return true;
+  return has(sb.from('comment_replies').select('id').eq('status', 'approved').limit(1));
+}

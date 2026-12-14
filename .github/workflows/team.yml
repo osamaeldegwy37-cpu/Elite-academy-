@@ -6,6 +6,7 @@ on:
     types: [chat]          # فوري: Supabase بيبعته أول ما توصل رسالة (اختياري)
   schedule:
     - cron: '*/5 * * * *'  # احتياطي: يشيّك كل ٥ دقايق
+    - cron: '7 */2 * * *'  # شيفت الصفحات كل ساعتين (الكود بيشتغل من ٨ الصبح لـ ١٢ بالليل بتوقيت القاهرة)
   workflow_dispatch:       # تشغيل يدوي من صفحة Actions
 
 concurrency:
@@ -22,6 +23,9 @@ jobs:
     env:
       WORKER_EMAIL: ${{ secrets.WORKER_EMAIL }}
       WORKER_PASSWORD: ${{ secrets.WORKER_PASSWORD }}
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+      SHIFT: ${{ github.event.schedule == '7 */2 * * *' && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -35,10 +39,11 @@ jobs:
         working-directory: worker
         run: npm ci --no-audit --no-fund
 
-      - name: Any new messages?
+      - name: Any new work?
         id: check
         working-directory: worker
-        run: node worker.mjs --check >> "$GITHUB_OUTPUT"
+        run: |
+          if [ "$SHIFT" = "true" ]; then echo "pending=true" >> "$GITHUB_OUTPUT"; else node worker.mjs --check >> "$GITHUB_OUTPUT"; fi
 
       - name: Prepare the team (Claude Code + tools)
         if: steps.check.outputs.pending == 'true'
@@ -53,4 +58,5 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           WORK_DIR: ${{ runner.temp }}/ai-company/work
-        run: node worker.mjs --once
+        run: |
+          if [ "$SHIFT" = "true" ]; then node worker.mjs --shift; else node worker.mjs --once; fi

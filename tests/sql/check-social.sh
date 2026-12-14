@@ -55,4 +55,28 @@ psql_ -c "insert into public.post_targets (post_id, account_id, caption, status)
 as_user owner@x.com "insert into storage.objects (bucket_id, name) values ('other','x');" >/dev/null 2>&1 && fail "other bucket allowed"
 [ "$(psql_ -tA -c "select file_size_limit from storage.buckets where id='uploads';")" = "52428800" ] || fail "bucket limit"
 [ "$(psql_ -tA -c "select count(*) from public.settings;")" = "1" ] || fail "settings row"
+# التشغيل الفوري (supabase-instant.sql) مع بدائل لـ vault وpg_net
+psql_ <<'SQL'
+create schema if not exists vault; create schema if not exists net;
+create table vault.secrets (name text primary key, secret text);
+create view vault.decrypted_secrets as select name, secret as decrypted_secret from vault.secrets;
+create function vault.create_secret(s text, n text) returns void language sql as $$ insert into vault.secrets values (n, s) $$;
+create table net.calls (id serial, body jsonb);
+create function net.http_post(url text, body jsonb, headers jsonb) returns bigint language sql as $$ insert into net.calls (body) values (body) returning id::bigint $$;
+SQL
+for run in 1 2; do grep -v 'create extension' setup/supabase-instant.sql | psql_; done
+psql_ -c "update vault.secrets set secret='ghp_test' where name='github_dispatch_token';"
+calls() { psql_ -tA -c "select count(*) from net.calls;"; }
+psql_ -c "insert into public.messages (role, content) values ('assistant', 'x');"
+[ "$(calls)" = "0" ] || fail "assistant message dispatched"
+psql_ -c "insert into public.messages (role, content) values ('user', 'x');"
+[ "$(calls)" = "1" ] || fail "user message not dispatched"
+psql_ -c "update public.posts set status='approved' where id='00000000-0000-0000-0000-0000000000a1';"
+[ "$(calls)" = "2" ] || fail "approved post not dispatched"
+psql_ -c "update public.posts set title='y' where id='00000000-0000-0000-0000-0000000000a1';"
+[ "$(calls)" = "2" ] || fail "unrelated post update dispatched"
+psql_ -c "insert into public.comment_replies (account_id, comment_id, status) values ('00000000-0000-0000-0000-000000000001', 'c1', 'proposed');"
+psql_ -c "update public.comment_replies set status='approved' where comment_id='c1';"
+[ "$(calls)" = "3" ] || fail "approved reply not dispatched"
+[ "$(as_user team@elite.app 'select count(*) from public.social_tokens;' | tail -1)" = "1" ] || fail "instant sql broke worker token access"
 echo "ALL SQL CHECKS PASSED"

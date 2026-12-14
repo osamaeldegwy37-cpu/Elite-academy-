@@ -5,7 +5,11 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { claudeArgs, resultText } from './lib.mjs';
-import { makeWorker } from './core.mjs';
+import { makeWorker, isPending } from './core.mjs';
+import { makeMeta } from './social/meta.mjs';
+import { makeTikTok } from './social/tiktok.mjs';
+import { makePublisher } from './social/publish.mjs';
+import { makeShift } from './social/shift.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const env = Object.fromEntries((existsSync(join(HERE, '.env')) ? readFileSync(join(HERE, '.env'), 'utf8') : '')
@@ -13,7 +17,7 @@ const env = Object.fromEntries((existsSync(join(HERE, '.env')) ? readFileSync(jo
 // الرابط والمفتاح العام بيتقروا من js/config.js لو مش موجودين في .env
 const appCfg = (() => { try { const t = readFileSync(join(HERE, '..', 'js', 'config.js'), 'utf8'); const g = k => (t.match(new RegExp(k + "\\s*=\\s*'([^']*)'")) || [])[1] || ''; return { SUPABASE_URL: g('SUPABASE_URL'), SUPABASE_KEY: g('SUPABASE_KEY') }; } catch { return {}; } })();
 const cfg = k => process.env[k] || env[k] || appCfg[k] || '';
-const ONCE = process.argv.includes('--once'), CHECK = process.argv.includes('--check');
+const ONCE = process.argv.includes('--once'), CHECK = process.argv.includes('--check'), SHIFT = process.argv.includes('--shift');
 
 const WORK = cfg('WORK_DIR') || join(HERE, '..', 'work');
 const CLAUDE = cfg('CLAUDE_BIN') || (process.platform === 'win32' ? 'claude.exe' : 'claude');
@@ -38,15 +42,26 @@ async function main() {
   if (loginErr) { console.error('الدخول فشل:', loginErr.message); process.exit(1); }
   if (!CHECK) log(ONCE ? '✅ بنشوف الطلبات الجديدة…' : '✅ الموظف الآلي شغّال ومستني أوامرك من التطبيق… (سيب الشباك ده مفتوح)');
 
-  if (CHECK) {
-    const { data } = await sb.from('messages').select('id').eq('role', 'user').eq('status', 'new').limit(1);
-    console.log(`pending=${data?.length ? 'true' : 'false'}`); return;
-  }
+  if (CHECK) { console.log(`pending=${(await isPending(sb)) ? 'true' : 'false'}`); return; }
   const worker = makeWorker({ sb, runClaude, WORK, log });
+  const publisher = makePublisher({ sb, meta: makeMeta(), tiktok: makeTikTok({ clientKey: cfg('TIKTOK_CLIENT_KEY'), clientSecret: cfg('TIKTOK_CLIENT_SECRET') }), log });
+  // النشر: البوستات اللي اتوافق عليها أو جه ميعادها، والردود اللي اتوافق عليها
+  const publishPass = async () => {
+    let n = 0;
+    try { for (const p of await publisher.duePosts()) { await publisher.publishPost(p); n++; } n += await publisher.sendApprovedReplies(); }
+    catch (e) { log('النشر وقف:', String(e.message).slice(0, 120)); }
+    return n > 0;
+  };
+  if (SHIFT) {
+    log('🕑 بداية الشيفت');
+    const r = await makeShift({ sb, meta: makeMeta(), publisher, runClaude, WORK, log }).run();
+    log(`الشيفت خلص: ${r.replies} رد، ${r.proposals} بوست، ${r.published} اتنشر`);
+  }
   for (;;) {
     let busy = false;
     try { busy = await worker.tick(); } catch (e) { log('مشكلة اتصال، هحاول تاني…', e.message); }
-    if (!busy && ONCE) { log('مفيش طلبات تانية.'); return; }
+    if (await publishPass()) busy = true;
+    if (!busy && (ONCE || SHIFT)) { log('مفيش طلبات تانية.'); return; }
     if (!busy) await new Promise(r => setTimeout(r, POLL_MS));
   }
 }

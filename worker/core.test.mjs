@@ -132,3 +132,14 @@ test('direct order failing review stays proposed with reasons', async () => {
   assert.deepEqual(r.sb.db.posts[0].review, { pass: false, reasons: ['فيه سعر'] });
   assert.ok(r.sb.db.messages.some(m => m.content.includes('فيه سعر')));
 });
+
+import { isPending } from './core.mjs';
+test('check is pending when a post is approved, a scheduled post is due, or a reply is approved', async () => {
+  const now = new Date('2026-12-14T10:00:00Z');
+  assert.equal(await isPending(fakeDb({ posts: [], comment_replies: [] }), now), false);
+  assert.equal(await isPending(fakeDb({ messages: [{ id: 'm', role: 'user', status: 'new' }] }), now), true);
+  assert.equal(await isPending(fakeDb({ posts: [{ id: 'p', status: 'approved' }] }), now), true);
+  assert.equal(await isPending(fakeDb({ posts: [{ id: 'p', status: 'scheduled', scheduled_at: '2026-12-14T11:00:00Z' }] }), now), false);
+  assert.equal(await isPending(fakeDb({ posts: [{ id: 'p', status: 'scheduled', scheduled_at: '2026-12-14T09:00:00Z' }] }), now), true);
+  assert.equal(await isPending(fakeDb({ comment_replies: [{ id: 'r', status: 'approved' }] }), now), true);
+});
