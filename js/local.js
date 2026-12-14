@@ -20,6 +20,7 @@ export function makeLocal(store) {
     async getProfile() { return loadProfile(store); },
     async saveProfile(p) { saveProfile(store, p); },
     subscribe() {},
+    social: false,
   };
 }
 export { createTask };
