@@ -11,7 +11,20 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
+<body class="locked">
+  <div id="lock" class="lock">
+    <form id="lockForm" class="card lock-card" autocomplete="on">
+      <div class="logo"><span class="dot"></span> مكتب الشركة</div>
+      <h2 id="lockTitle">تسجيل الدخول</h2>
+      <p id="lockHint" class="muted"></p>
+      <label>اسم المستخدم <input id="lockUser" name="username" autocomplete="username" required></label>
+      <label>الباسورد <input id="lockPass" name="password" type="password" autocomplete="current-password" required></label>
+      <label id="lockPass2Row" hidden>تأكيد الباسورد <input id="lockPass2" type="password" autocomplete="new-password"></label>
+      <p id="lockErr" class="err" hidden></p>
+      <button class="btn" id="lockBtn">دخول</button>
+      <button type="button" class="linkbtn" id="forgotBtn" hidden>نسيت الباسورد؟</button>
+    </form>
+  </div>
   <header class="top">
     <div class="logo"><span class="dot"></span> مكتب الشركة</div>
     <div class="sub" id="brandLine">فريق الذكاء الاصطناعي للسوشيال ميديا</div>
@@ -40,6 +53,11 @@
         <button class="btn">احفظ</button>
         <span id="savedMsg" class="saved" hidden>اتحفظ ✓</span>
       </form>
+      <div class="card form" style="margin-top:12px">
+        <h2>حسابي</h2>
+        <p class="muted">داخلة باسم: <b id="whoami"></b></p>
+        <button class="btn ghost" id="logoutBtn">تسجيل خروج</button>
+      </div>
     </section>
 
     <section id="tab-start" class="tab" aria-label="ابدأ">
