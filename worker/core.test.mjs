@@ -122,7 +122,7 @@ test('direct order that passes review becomes approved; with a time becomes sche
   assert.equal(a.sb.db.posts[0].status, 'approved'); assert.equal(a.sb.db.post_targets.length, 1);
   const b = socialRun({ publish: { accounts: ['fb'], at: '2026-12-15T16:00:00Z', direct: true } });
   await b.w.tick();
-  assert.equal(b.sb.db.posts[0].status, 'scheduled'); assert.equal(b.sb.db.posts[0].scheduled_at, '2026-12-15T16:00:00Z');
+  assert.equal(b.sb.db.posts[0].status, 'scheduled'); assert.equal(b.sb.db.posts[0].scheduled_at, '2026-12-15T16:00:00.000Z');
 });
 
 test('direct order failing review stays proposed with reasons', async () => {

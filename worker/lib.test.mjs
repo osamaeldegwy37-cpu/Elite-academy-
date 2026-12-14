@@ -37,9 +37,17 @@ test('contentType and safeName', () => {
   assert.equal(safeName('بوست 1.png'), '_1.png'); assert.ok(!safeName('../../etc').includes('/'));
 });
 
+test('parsePlan reads a publish time with no offset as Cairo local time', () => {
+  const t = (at) => parsePlan(JSON.stringify({ reply: 'x', tasks: [], publish: { accounts: ['fb'], at } }), { accountIds: ['fb'] }).publish.at;
+  assert.equal(t('2026-12-15T18:00'), '2026-12-15T16:00:00.000Z');
+  assert.equal(t('2026-12-15T18:00:00'), '2026-12-15T16:00:00.000Z');
+  assert.equal(t('2026-07-15T18:00'), '2026-07-15T15:00:00.000Z');
+  assert.equal(t('2026-12-15T18:00:00+02:00'), '2026-12-15T16:00:00.000Z');
+});
+
 test('parsePlan reads publish block and drops unknown accounts', () => {
   const t = JSON.stringify({ reply: 'x', tasks: [], publish: { accounts: ['fb', 'ghost', 'all'], at: '2026-12-15T18:00:00Z', direct: true } });
-  assert.deepEqual(parsePlan(t, { accountIds: ['fb', 'ig'] }).publish, { accounts: ['fb', 'all'], at: '2026-12-15T18:00:00Z', direct: true });
+  assert.deepEqual(parsePlan(t, { accountIds: ['fb', 'ig'] }).publish, { accounts: ['fb', 'all'], at: '2026-12-15T18:00:00.000Z', direct: true });
   assert.equal(parsePlan(JSON.stringify({ reply: 'x', tasks: [] })).publish, null);
   assert.equal(parsePlan(JSON.stringify({ reply: 'x', tasks: [], publish: { accounts: ['ghost'] } }), { accountIds: ['fb'] }).publish, null);
   assert.equal(parsePlan(JSON.stringify({ reply: 'x', tasks: [], publish: { accounts: ['fb'], at: 'bad' } }), { accountIds: ['fb'] }).publish.at, null);

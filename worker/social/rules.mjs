@@ -46,6 +46,19 @@ export function cairoNow(date = new Date()) {
   return { day, minutes: Number(p.hour) * 60 + Number(p.minute), dateKey, weekKey: weekStart };
 }
 
+// "2026-12-15T18:00" من غير منطقة زمنية = توقيت القاهرة؛ لو فيه Z أو +02:00 يتقري زي ما هو
+export function cairoLocalToIso(text) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/.exec(String(text || '').trim());
+  if (!m) { const t = Date.parse(text); return Number.isNaN(t) ? null : new Date(t).toISOString(); }
+  const want = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+  let t = want;
+  for (let i = 0; i < 2; i++) {
+    const p = Object.fromEntries(FMT.formatToParts(new Date(t)).map(x => [x.type, x.value]));
+    t += want - Date.UTC(+p.year, p.month - 1, +p.day, +p.hour, +p.minute, +(m[6] || 0));
+  }
+  return new Date(t).toISOString();
+}
+
 const mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 function inWindow(rules, c) {
   return rules.days.includes(c.day) && c.minutes >= mins(rules.from) && c.minutes < mins(rules.to);

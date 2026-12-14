@@ -1,3 +1,5 @@
+import { cairoLocalToIso } from './social/rules.mjs';
+
 // منطق "المدير": يحوّل طلب الشات لمهام موزعة على المختصين، ويجهز أمر كل مهمة
 export const TEAM = [
   { id: 'researcher', name: 'الباحث', tool: 'last30days-skill', role: 'بحث التريندات وآراء الناس في آخر ٣٠ يوم وأفكار المحتوى' },
@@ -28,7 +30,7 @@ ${team}
 """${request}"""
 ${filesBlock(files, library)}
 ${accounts.length ? `صفحات السوشيال المتربطة: ${accounts.map(a => `"${a.id}" (${a.platform}: ${a.name})`).join('، ')}.
-لو صاحب الشركة طالب ينزّل بوست على الصفحات، ضيف "publish" في الرد: accounts فيها ids الصفحات (أو "all" لو ما حددش)، و at ميعاد النشر بصيغة ISO لو حدد ميعاد (توقيت القاهرة) وإلا null، و direct تبقى true بس لو قال صراحة ينزل من غير ما يشوفه. لو مش طالب نشر ماتحطش publish.` : ''}
+لو صاحب الشركة طالب ينزّل بوست على الصفحات، ضيف "publish" في الرد: accounts فيها ids الصفحات (أو "all" لو ما حددش)، و at ميعاد النشر بصيغة YYYY-MM-DDTHH:MM بتوقيت القاهرة من غير Z لو حدد ميعاد وإلا null، و direct تبقى true بس لو قال صراحة ينزل من غير ما يشوفه. لو مش طالب نشر ماتحطش publish.` : ''}
 
 قسّم الطلب لمهام صغيرة واضحة، وكل مهمة لمختص واحد من الفريق (استخدم الـ id بالظبط). رتّبها بالترتيب اللي المفروض تتنفذ بيه (البحث الأول لو محتاجينه).
 لو الطلب سؤال بسيط أو دردشة ومحتاجش شغل، رجّع tasks فاضية ورد عليه في reply.
@@ -41,7 +43,7 @@ function parsePublish(p, accountIds) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.accounts)) return null;
   const accounts = [...new Set(p.accounts.map(String))].filter(a => a === 'all' || accountIds.includes(a));
   if (!accounts.length) return null;
-  const at = typeof p.at === 'string' && !Number.isNaN(Date.parse(p.at)) ? p.at : null;
+  const at = typeof p.at === 'string' ? cairoLocalToIso(p.at) : null;
   return { accounts, at, direct: p.direct === true };
 }
 
