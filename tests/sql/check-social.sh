@@ -55,6 +55,12 @@ psql_ -c "insert into public.post_targets (post_id, account_id, caption, status)
 as_user owner@x.com "insert into storage.objects (bucket_id, name) values ('other','x');" >/dev/null 2>&1 && fail "other bucket allowed"
 [ "$(psql_ -tA -c "select file_size_limit from storage.buckets where id='uploads';")" = "52428800" ] || fail "bucket limit"
 [ "$(psql_ -tA -c "select count(*) from public.settings;")" = "1" ] || fail "settings row"
+# حد داخل من التطبيق مايقدرش يخلي نفسه "الفريق الآلي"
+as_user owner@x.com "update public.settings set worker_email = 'owner@x.com' where id = 1;" >/dev/null 2>&1 && fail "owner changed worker_email"
+as_user owner@x.com "update private.config set worker_email = 'owner@x.com';" >/dev/null 2>&1 && fail "owner changed private.config"
+[ "$(as_user owner@x.com 'select count(*) from public.social_tokens;' | tail -1)" = "0" ] || fail "owner reads tokens after trying"
+[ "$(as_user owner@x.com "update public.settings set team_enabled = false where id = 1 returning 1;" | tail -1)" = "1" ] || fail "owner cannot flip kill switch"
+psql_ -c "update public.settings set team_enabled = true;"
 # التشغيل الفوري (supabase-instant.sql) مع بدائل لـ vault وpg_net
 psql_ <<'SQL'
 create schema if not exists vault; create schema if not exists net;

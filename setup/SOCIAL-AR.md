@@ -19,7 +19,7 @@
 ## ١) ضيف جداول الصفحات في Supabase
 1. افتح الملف ده، وحدّد كل الكلام (**Ctrl+A**)، وانسخه:
    **https://raw.githubusercontent.com/osamaeldegwy37-cpu/Elite-academy-/main/setup/supabase-social.sql**
-2. لو إيميل الفريق الآلي مش `team@elite.app`، غيّره في السطر اللي فيه `worker_email` قبل ما تشغّل.
+2. لو إيميل الفريق الآلي مش `team@elite.app`، غيّره في السطر اللي فيه `'team@elite.app'` (تحت `private.config`) قبل ما تشغّل.
 3. افتح **https://supabase.com/dashboard/project/_/sql/new**، والزق، ودوس **Run**، ولازم تظهر **Success**.
 
 ## ٢) اعمل "دالة الربط" في Supabase

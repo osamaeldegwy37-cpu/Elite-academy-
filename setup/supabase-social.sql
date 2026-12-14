@@ -1,22 +1,31 @@
 -- صفحات السوشيال + رفع الملفات + مكتبة البراند لـ "مكتب الشركة"
 -- شغّله بعد supabase.sql وsupabase-chat.sql. ينفع يتشغل أكتر من مرة.
--- مهم: لو إيميل الموظف الآلي مش team@elite.app غيّره في السطر اللي فيه worker_email تحت قبل ما تشغّل.
+-- مهم: لو إيميل الموظف الآلي مش team@elite.app غيّره في السطر اللي فيه 'team@elite.app' تحت قبل ما تشغّل.
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 
--- الإعدادات: زرار "وقّف الفريق" وإيميل الموظف الآلي
+-- الإعدادات: زرار "وقّف الفريق"
 create table if not exists public.settings (
   id           int primary key default 1 check (id = 1),
-  team_enabled boolean not null default true,
-  worker_email text not null default 'team@elite.app'
+  team_enabled boolean not null default true
 );
+alter table public.settings drop column if exists worker_email;
 insert into public.settings (id) values (1) on conflict (id) do nothing;
+
+-- إيميل الموظف الآلي: في مكان التطبيق مايقدرش يوصله ولا يغيّره
+create table if not exists private.config (
+  id           int primary key default 1 check (id = 1),
+  worker_email text not null
+);
+revoke all on private.config from public, anon, authenticated;
+insert into private.config (id, worker_email) values (1, 'team@elite.app')
+  on conflict (id) do update set worker_email = excluded.worker_email;
 
 -- هل اللي داخل دلوقتي هو الموظف الآلي؟
 create or replace function private.is_worker() returns boolean
 language sql stable security definer set search_path = '' as $$
-  select coalesce(auth.jwt() ->> 'email', '') = (select s.worker_email from public.settings s where s.id = 1)
+  select coalesce(auth.jwt() ->> 'email', '') = (select c.worker_email from private.config c where c.id = 1)
 $$;
 grant usage on schema private to authenticated;
 revoke all on function private.is_worker() from public, anon;
@@ -130,7 +139,8 @@ begin
     end;
   end loop;
 end $$;
-revoke delete on public.settings from authenticated;
+revoke insert, update, delete on public.settings from authenticated;
+grant update (team_enabled) on public.settings to authenticated;
 grant usage on sequence public.activity_id_seq to authenticated;
 
 alter table public.social_tokens enable row level security;
