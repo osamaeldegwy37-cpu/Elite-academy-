@@ -2,6 +2,6 @@
   "name": "ai-company-worker",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node worker.mjs", "test": "node --test lib.test.mjs core.test.mjs" },
+  "scripts": { "start": "node worker.mjs", "test": "node --test *.test.mjs social/*.test.mjs" },
   "dependencies": { "@supabase/supabase-js": "2.119.2" }
 }
