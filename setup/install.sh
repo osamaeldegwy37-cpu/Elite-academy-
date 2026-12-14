@@ -24,9 +24,11 @@ if ! command -v node >/dev/null; then
   warn "Node.js مش متسطّب. نزّلي نسخة LTS من https://nodejs.org وشغّلي السكريبت تاني."; exit 1
 fi
 
-if [ "${SKIP_GEMINI:-0}" != "1" ]; then
-  if command -v gemini >/dev/null; then say "Gemini CLI موجود ✓"
-  else say "بنسطّب Gemini CLI (العقل المجاني)"; npm install -g @google/gemini-cli || warn "التسطيب فشل. جرّبي: sudo npm install -g @google/gemini-cli"
+if [ "${SKIP_BRAIN:-0}" != "1" ]; then
+  if [ "${AI_BRAIN:-claude}" = "gemini" ]; then
+    command -v gemini >/dev/null || npm install -g @google/gemini-cli || warn "جرّبي: sudo npm install -g @google/gemini-cli"
+  elif command -v claude >/dev/null; then say "Claude Code موجود ✓"
+  else say "بنسطّب Claude Code (العقل؛ بيشتغل باشتراك Claude)"; curl -fsSL https://claude.ai/install.sh | bash || warn "التسطيب فشل. جرّبي: curl -fsSL https://claude.ai/install.sh | bash"
   fi
 fi
 
@@ -53,7 +55,7 @@ say "خلصنا 🎉"
 cat <<MSG
 الخطوة الجاية:
   1) cd "$DIR/work"
-  2) اكتبي: gemini   (أول مرة هيطلب تسجيل دخول بحساب جوجل، وده مجاني)
+  2) اكتبي: claude   (أول مرة سجّلي دخول بحساب Claude بتاعك - Pro أو Max)
   3) الزقي أي أمر جاهز من تطبيق "مكتب الشركة"
 المشرف (Orca): https://orca.dev  —  الريموت (T3 Code): https://t3.codes/download وتطبيق الموبايل من المتجر
 وكمان املي بيانات البراند في: $DIR/work/brand.md

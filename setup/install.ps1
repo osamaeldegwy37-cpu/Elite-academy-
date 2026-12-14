@@ -42,7 +42,7 @@ function Install-Git {
 }
 
 New-Item -ItemType Directory -Force -Path $Tmp | Out-Null
-# Allow npm/gemini command scripts for this user (no admin needed)
+# Allow npm/claude command scripts for this user (no admin needed)
 try { Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force -ErrorAction Stop } catch { }
 
 Say 'Step 1/5: Checking required programs (Node.js, Git)'
@@ -52,10 +52,18 @@ if (-not (Has 'node')) { Warn 'Node.js is still missing. Install it from https:/
 if (-not (Has 'git'))  { Warn 'Git is still missing. Install it from https://git-scm.com/download/win , close PowerShell, open it again and re-run this command.'; return }
 Write-Host "   Node $(node --version) OK, $(git --version) OK"
 
-Say 'Step 2/5: Installing Gemini CLI (the free AI brain)'
-if ($env:SKIP_GEMINI -eq '1') { Write-Host '   skipped' }
-elseif (Has 'gemini') { Write-Host '   Gemini CLI already installed OK' }
-else { & npm.cmd install -g '@google/gemini-cli'; Refresh-Path; if (-not (Has 'gemini')) { Warn 'Gemini CLI did not install. Close PowerShell, open it again and run: npm.cmd install -g @google/gemini-cli' } }
+Say 'Step 2/5: Installing Claude Code (the AI brain - uses your Claude subscription)'
+if ($env:SKIP_BRAIN -eq '1') { Write-Host '   skipped' }
+elseif ($env:AI_BRAIN -eq 'gemini') {
+  if (Has 'gemini') { Write-Host '   Gemini CLI already installed OK' }
+  else { & npm.cmd install -g '@google/gemini-cli'; Refresh-Path }
+}
+elseif (Has 'claude') { Write-Host '   Claude Code already installed OK' }
+else {
+  irm https://claude.ai/install.ps1 | iex
+  $env:Path += ";$HOME\.local\bin"; Refresh-Path
+  if (-not (Has 'claude') -and -not (Test-Path "$HOME\.local\bin\claude.exe")) { Warn 'Claude Code did not install. Close PowerShell, open it again and run:  irm https://claude.ai/install.ps1 | iex' }
+}
 
 Say "Step 3/5: Creating company folder: $Dir"
 foreach ($d in 'tools','work\output','work\photos','work\research') { New-Item -ItemType Directory -Force -Path (Join-Path $Dir $d) | Out-Null }
@@ -78,12 +86,12 @@ if (-not (Test-Path $brand)) { [IO.File]::WriteAllText($brand, "# Brand`n- Name:
 
 if (-not (Has 'ffmpeg')) {
   if (Has 'winget') { Say 'Installing ffmpeg (for the video editor)'; winget install -e --id Gyan.FFmpeg --accept-source-agreements --accept-package-agreements }
-  else { Warn 'ffmpeg is not installed (only needed for video editing). Gemini can help you install it later.' }
+  else { Warn 'ffmpeg is not installed (only needed for video editing). Claude can help you install it later.' }
 }
 
 Say 'DONE! Next steps:'
 Write-Host "   1) Close this window and open PowerShell again"
 Write-Host "   2) Type:  cd `"$Dir\work`""
-Write-Host "   3) Type:  gemini      (first time: choose 'Login with Google' - free)"
+Write-Host "   3) Type:  claude      (first time: log in with your Claude account - Pro or Max)"
 Write-Host "   4) Paste any ready prompt from the company app"
 Write-Host "   Fill your brand details in: $brand"
