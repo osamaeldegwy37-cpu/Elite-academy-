@@ -208,7 +208,7 @@ const toastText = p => p.waitForSelector('#toast:not([hidden])').then(() => p.te
     await p.click('#connectMeta');
     const u = new URL((await req).url());
     assert.equal(u.searchParams.get('client_id'), '123');
-    assert.equal(u.searchParams.get('redirect_uri'), 'https://x.supabase.co/functions/v1/social-auth?platform=meta');
+    assert.equal(u.searchParams.get('redirect_uri'), 'https://x.supabase.co/functions/v1/social-auth/meta');
     assert.match(u.searchParams.get('state'), /^id\w+/, 'state is the inserted social_connect id (the page has left, so check its shape)');
     assert.deepEqual(errors.filter(e => !/ERR_|net::/.test(e)), []);
     await ctx.close();

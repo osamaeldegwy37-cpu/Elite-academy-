@@ -37,7 +37,7 @@ test('fillPrompt with empty profile uses neutral text', () => {
 });
 
 // ---------- صفحاتي ----------
-import { metaLoginUrl, tiktokLoginUrl, rulesToForm, formToRules, statusLabel, cairoLocalToIso, isoToCairoLocal, DEFAULT_RULES as APP_RULES } from '../js/social.js';
+import { metaLoginUrl, tiktokLoginUrl, redirectFor, rulesToForm, formToRules, statusLabel, cairoLocalToIso, isoToCairoLocal, DEFAULT_RULES as APP_RULES } from '../js/social.js';
 import { DEFAULT_RULES as WORKER_RULES } from '../worker/social/rules.mjs';
 
 test('metaLoginUrl encodes redirect, state and scopes', () => {
@@ -46,6 +46,13 @@ test('metaLoginUrl encodes redirect, state and scopes', () => {
   assert.equal(u.searchParams.get('client_id'), '123'); assert.equal(u.searchParams.get('state'), 's1');
   assert.equal(u.searchParams.get('redirect_uri'), 'https://x.supabase.co/functions/v1/social-auth?platform=meta');
   assert.match(u.searchParams.get('scope'), /instagram_content_publish/); assert.equal(u.searchParams.get('response_type'), 'code');
+});
+test('metaLoginUrl with a Login-for-Business config id sends config_id instead of scope', () => {
+  const u = new URL(metaLoginUrl({ appId: '1', redirect: 'r', state: 's', configId: 'cfg9' }));
+  assert.equal(u.searchParams.get('config_id'), 'cfg9'); assert.equal(u.searchParams.get('scope'), null);
+});
+test('redirectFor uses a path per platform (TikTok refuses query strings)', () => {
+  assert.equal(redirectFor('https://x.supabase.co/functions/v1/social-auth', 'tiktok'), 'https://x.supabase.co/functions/v1/social-auth/tiktok');
 });
 test('tiktokLoginUrl', () => {
   const u = new URL(tiktokLoginUrl({ clientKey: 'tk', redirect: 'https://r?platform=tiktok', state: 's2' }));

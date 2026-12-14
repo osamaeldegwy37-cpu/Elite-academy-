@@ -38,3 +38,10 @@ export function tiktokAccount(tokenJson, userJson, now = new Date()) {
 export function backUrl(appUrl, ok, msg = '') {
   return `${appUrl}#pages?${ok ? 'connected=1' : 'error=' + encodeURIComponent(msg)}`;
 }
+
+// المنصة من آخر جزء في الرابط (/social-auth/meta أو /social-auth/tiktok)
+export function platformFromUrl(u) {
+  const last = u.pathname.split('/').filter(Boolean).pop();
+  const p = ['meta', 'tiktok'].includes(last) ? last : u.searchParams.get('platform');
+  return ['meta', 'tiktok'].includes(p) ? p : null;
+}

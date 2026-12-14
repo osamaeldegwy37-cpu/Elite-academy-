@@ -37,3 +37,5 @@ google-services.json
 worker/.env
 worker/node_modules/
 .superpowers/
+/node_modules/
+deno.lock

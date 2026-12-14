@@ -35,3 +35,11 @@ test('edge function default rules match the worker defaults', async () => {
   const w = await import('../worker/social/rules.mjs');
   assert.deepEqual(DEFAULT_RULES, { ...w.DEFAULT_RULES });
 });
+
+test('platformFromUrl reads the path (and the old ?platform= form)', async () => {
+  const { platformFromUrl } = await import('../supabase/functions/social-auth/logic.js');
+  assert.equal(platformFromUrl(new URL('https://x.co/functions/v1/social-auth/meta?code=1')), 'meta');
+  assert.equal(platformFromUrl(new URL('https://x.co/functions/v1/social-auth/tiktok')), 'tiktok');
+  assert.equal(platformFromUrl(new URL('https://x.co/functions/v1/social-auth?platform=meta')), 'meta');
+  assert.equal(platformFromUrl(new URL('https://x.co/functions/v1/social-auth/evil')), null);
+});

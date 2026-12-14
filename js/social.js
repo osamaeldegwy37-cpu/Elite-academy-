@@ -2,8 +2,12 @@
 import { GRAPH, META_SCOPES, TIKTOK_SCOPES, DEFAULT_RULES } from '../supabase/functions/social-auth/logic.js';
 export { DEFAULT_RULES };
 
-export const metaLoginUrl = ({ appId, redirect, state }) =>
-  `https://www.facebook.com/${GRAPH}/dialog/oauth?` + new URLSearchParams({ client_id: appId, redirect_uri: redirect, state, scope: META_SCOPES, response_type: 'code' });
+export const redirectFor = (authUrl, platform) => `${authUrl}/${platform}`;
+
+// configId: لو تطبيق Meta متعمل بـ "Facebook Login for Business" بيبقى ليه Configuration ID بدل الصلاحيات
+export const metaLoginUrl = ({ appId, redirect, state, configId }) =>
+  `https://www.facebook.com/${GRAPH}/dialog/oauth?` + new URLSearchParams({ client_id: appId, redirect_uri: redirect, state, response_type: 'code',
+    ...(configId ? { config_id: configId } : { scope: META_SCOPES }) });
 
 export const tiktokLoginUrl = ({ clientKey, redirect, state }) =>
   'https://www.tiktok.com/v2/auth/authorize/?' + new URLSearchParams({ client_key: clientKey, scope: TIKTOK_SCOPES, response_type: 'code', redirect_uri: redirect, state });

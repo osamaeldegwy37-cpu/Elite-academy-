@@ -1,5 +1,5 @@
 // تبويب "صفحاتي": الصفحات المتربطة، القواعد، الكروت اللي مستنية موافقتك، وسجل الشغل
-import { metaLoginUrl, tiktokLoginUrl, rulesToForm, formToRules, statusLabel, cairoLocalToIso, isoToCairoLocal } from './social.js';
+import { metaLoginUrl, tiktokLoginUrl, redirectFor, rulesToForm, formToRules, statusLabel, cairoLocalToIso, isoToCairoLocal } from './social.js';
 
 const ICON = { facebook: '📘', instagram: '📸', tiktok: '🎵' };
 const PLATFORM = { facebook: 'فيسبوك', instagram: 'انستجرام', tiktok: 'تيك توك' };
@@ -92,8 +92,8 @@ export function makePages({ $, getBackend, esc, toast, fileHtml, cfg, sheet }) {
   async function connect(platform) {
     try {
       const state = await getBackend().startConnect(platform);
-      const redirect = `${cfg.SOCIAL_AUTH_URL}?platform=${platform}`;
-      location.href = platform === 'meta' ? metaLoginUrl({ appId: cfg.META_APP_ID, redirect, state }) : tiktokLoginUrl({ clientKey: cfg.TIKTOK_CLIENT_KEY, redirect, state });
+      const redirect = redirectFor(cfg.SOCIAL_AUTH_URL, platform);
+      location.href = platform === 'meta' ? metaLoginUrl({ appId: cfg.META_APP_ID, redirect, state, configId: cfg.META_CONFIG_ID }) : tiktokLoginUrl({ clientKey: cfg.TIKTOK_CLIENT_KEY, redirect, state });
     } catch { toast('مقدرناش نبدأ الربط. اتأكد إنك شغّلت ملف supabase-social.sql'); }
   }
 

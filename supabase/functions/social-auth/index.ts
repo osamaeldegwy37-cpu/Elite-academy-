@@ -2,12 +2,12 @@
 // تتعمل في Supabase > Edge Functions باسم social-auth، و"Verify JWT" مقفول.
 // الأسرار المطلوبة: META_APP_ID, META_APP_SECRET, TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, APP_URL
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
-import { GRAPH, DEFAULT_RULES, stateValid, metaAccountsFromPages, tiktokAccount, backUrl } from './logic.js';
+import { GRAPH, DEFAULT_RULES, stateValid, metaAccountsFromPages, tiktokAccount, backUrl, platformFromUrl } from './logic.js';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 const SUPABASE_URL = env('SUPABASE_URL');
 const sb = createClient(SUPABASE_URL, env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
-const redirectFor = (platform: string) => `${SUPABASE_URL}/functions/v1/social-auth?platform=${platform}`;
+const redirectFor = (platform: string) => `${SUPABASE_URL}/functions/v1/social-auth/${platform}`;
 
 async function getJson(url: string, init?: RequestInit) {
   const r = await fetch(url, init);
@@ -58,7 +58,7 @@ Deno.serve(async req => {
   const app = env('APP_URL');
   const go = (ok: boolean, msg = '') => new Response(null, { status: 302, headers: { Location: backUrl(app, ok, msg) } });
   try {
-    const platform = u.searchParams.get('platform'), code = u.searchParams.get('code'), state = u.searchParams.get('state');
+    const platform = platformFromUrl(u), code = u.searchParams.get('code'), state = u.searchParams.get('state');
     if (u.searchParams.get('error') || u.searchParams.get('error_code')) return go(false, 'الربط اتلغى');
     if (!code || !state || (platform !== 'meta' && platform !== 'tiktok')) return go(false, 'رابط الربط ناقص');
     const { data: row } = await sb.from('social_connect').select('*').eq('id', state).maybeSingle();
