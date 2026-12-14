@@ -137,7 +137,98 @@ const toastText = p => p.waitForSelector('#toast:not([hidden])').then(() => p.te
     await ctx.close();
   }
 
-  // @@PAGES@@
+  // ---------- صفحاتي ----------
+  const SEED = `window.__db = { messages: [{ id: 'mm1', role: 'assistant', content: '📝 بوست مقترح', status: 'done', files: [], post_id: 'P1', created_at: '2026-12-14T09:00:00Z' }],
+    tasks: [], profile: [], library_files: [], social_connect: [], uploads: [], removed: [],
+    settings: [{ id: 1, team_enabled: true }],
+    social_accounts: [{ id: 'fb', platform: 'facebook', external_id: 'p1', name: 'Elite Page', status: 'connected', rules: {}, connected_at: '1' },
+      { id: 'ig', platform: 'instagram', external_id: 'ig1', name: '@elite', status: 'needs_reconnect', rules: {}, rules_from: 'fb', connected_at: '2' }],
+    posts: [{ id: 'P1', origin: 'shift', title: 'نصيحة اليوم', status: 'proposed', files: [{ path: 's/1.png', name: '1.png', type: 'image/png', bucket: 'outputs' }], review: { pass: true, reasons: [] }, created_at: '2026-12-14T09:00:00Z' },
+      { id: 'P3', origin: 'chat', title: 'عرض الشتا', status: 'proposed', files: [], review: { pass: false, reasons: ['فيه سعر'] }, created_at: '2026-12-14T08:00:00Z' },
+      { id: 'P2', origin: 'shift', title: 'بوست قديم', status: 'done', files: [], created_at: '2026-12-13T09:00:00Z' }],
+    post_targets: [{ id: 'T1', post_id: 'P1', account_id: 'fb', caption: 'كابشن فيس', status: 'pending' }, { id: 'T2', post_id: 'P1', account_id: 'ig', caption: 'كابشن انستا', status: 'pending' },
+      { id: 'T3', post_id: 'P3', account_id: 'fb', caption: 'خصم', status: 'pending' }, { id: 'T4', post_id: 'P2', account_id: 'fb', caption: 'قديم', status: 'published', permalink: 'https://fb/p' }],
+    comment_replies: [{ id: 'R1', account_id: 'fb', comment_id: 'c1', comment_text: 'حلو قوي', reply_text: 'شكراً', status: 'proposed', created_at: '2026-12-14T09:00:00Z' },
+      { id: 'R2', account_id: 'fb', comment_id: 'c2', comment_text: 'المنتج وصل بايظ', reply_text: '', status: 'escalated', created_at: '2026-12-14T09:01:00Z' }],
+    activity: [{ id: 1, account_id: 'fb', kind: 'post', summary: 'بوست قديم', link: 'https://fb/p', created_at: '2026-12-13T09:00:00Z' }],
+    users: { 'boss@co.com': 'pass1234' }, session: null };`;
+  {
+    const { p, errors, ctx } = await start(b, { seed: SEED });
+    await login(p, BASE + '#pages?connected=1');
+    assert.equal(await toastText(p), 'اتربطت ✓');
+    assert.ok(await p.isVisible('#tab-pages'), 'pages tab opened from the link');
+    assert.equal(await p.locator('#tab-pages .acc').count(), 2);
+    assert.ok((await p.textContent('#tab-pages')).includes('الربط اتقطع'));
+    assert.equal(await p.locator('#tab-pages [data-card]').count(), 2, 'two proposals waiting');
+    assert.ok((await p.textContent('#tab-pages')).includes('فيه سعر'));
+    assert.ok((await p.textContent('#tab-pages')).includes('المنتج وصل بايظ'));
+    await p.screenshot({ path: require('os').tmpdir() + '/pages.png', fullPage: true });
+
+    await p.click('[data-approve="P1"]');
+    await p.waitForFunction(() => window.__db.posts.find(x => x.id === 'P1').status === 'approved');
+    assert.equal(await p.evaluate(() => window.__db.posts.find(x => x.id === 'P1').explicit), true);
+
+    await p.click('[data-schedule="P3"]');
+    await p.fill('#sched-P3', '2026-12-20T18:00');
+    await p.click('[data-schedok="P3"]');
+    await p.waitForFunction(() => window.__db.posts.find(x => x.id === 'P3').status === 'scheduled');
+    assert.equal(await p.evaluate(() => window.__db.posts.find(x => x.id === 'P3').scheduled_at), '2026-12-20T16:00:00.000Z');
+
+    await p.fill('[data-replytext="R1"]', 'شكراً يا فندم ❤️');
+    await p.click('[data-sendreply="R1"]');
+    await p.waitForFunction(() => window.__db.comment_replies.find(x => x.id === 'R1').status === 'approved');
+    assert.equal(await p.evaluate(() => window.__db.comment_replies.find(x => x.id === 'R1').reply_text), 'شكراً يا فندم ❤️');
+
+    p.once('dialog', d => d.accept());
+    await p.click('#teamToggle');
+    await p.waitForFunction(() => window.__db.settings[0].team_enabled === false);
+    await p.waitForFunction(() => document.querySelector('#teamToggle').textContent.includes('شغّل'));
+
+    await p.click('[data-rules="fb"]');
+    await p.fill('#rulesForm [name=perDay]', '3');
+    await p.selectOption('#rulesForm [name=mode]', 'auto');
+    await p.fill('#rulesForm [name=pillars]', 'نصايح\nعروض');
+    await p.click('#rulesForm button[type=submit]');
+    await p.waitForFunction(() => window.__db.social_accounts[0].rules.perDay === 3);
+    const fbRules = await p.evaluate(() => window.__db.social_accounts[0].rules);
+    assert.equal(fbRules.mode, 'auto'); assert.deepEqual(fbRules.pillars, ['نصايح', 'عروض']);
+
+    await p.click('[data-rules="ig"]');
+    assert.equal(await p.isChecked('#rulesForm [name=same]'), true, 'ig follows fb rules');
+    await p.click('#sheet .x');
+
+    // افتح الكارت من الشات
+    await p.click('[data-tab="chat"]');
+    await p.click('[data-opencard="P1"]');
+    await p.waitForFunction(() => document.querySelector('#tab-pages').classList.contains('active'));
+
+    // الربط بيروح لفيسبوك بالبيانات الصح
+    const req = p.waitForRequest(r => r.url().startsWith('https://www.facebook.com/'));
+    await ctx.route('https://www.facebook.com/**', rt => rt.fulfill({ body: 'ok' }));
+    await p.click('#connectMeta');
+    const u = new URL((await req).url());
+    assert.equal(u.searchParams.get('client_id'), '123');
+    assert.equal(u.searchParams.get('redirect_uri'), 'https://x.supabase.co/functions/v1/social-auth?platform=meta');
+    assert.match(u.searchParams.get('state'), /^id\w+/, 'state is the inserted social_connect id (the page has left, so check its shape)');
+    assert.deepEqual(errors.filter(e => !/ERR_|net::/.test(e)), []);
+    await ctx.close();
+  }
+  // من غير إعدادات Meta: زرار الربط مقفول وبيقول محتاج إعداد
+  {
+    const { p, ctx } = await start(b, { seed: SEED, config: "export const SUPABASE_URL='https://x.supabase.co'; export const SUPABASE_KEY='k';" });
+    await login(p);
+    await p.click('[data-tab="pages"]');
+    assert.equal(await p.isDisabled('#connectMeta'), true);
+    assert.ok((await p.textContent('#tab-pages')).includes('محتاج إعداد'));
+    await ctx.close();
+  }
+  // الوضع المحلي: مفيش تبويب صفحاتي
+  {
+    const { p, ctx } = await start(b, { config: "export const SUPABASE_URL=''; export const SUPABASE_KEY='';" });
+    await p.goto(BASE); await p.waitForFunction(() => document.querySelector('#lockTitle').textContent);
+    assert.equal(await p.isHidden('[data-tab="pages"]'), true);
+    await ctx.close();
+  }
   console.log('SMOKE SOCIAL PASSED');
   await b.close();
 })().catch(e => { console.error('FAIL', e.stack || e.message); process.exit(1); });

@@ -35,3 +35,42 @@ test('fillPrompt with empty profile uses neutral text', () => {
   assert.ok(!out.includes('undefined') && !out.includes('{'));
   assert.ok(!fillPrompt('{brand}', null).includes('undefined'));
 });
+
+// ---------- صفحاتي ----------
+import { metaLoginUrl, tiktokLoginUrl, rulesToForm, formToRules, statusLabel, cairoLocalToIso, isoToCairoLocal, DEFAULT_RULES as APP_RULES } from '../js/social.js';
+import { DEFAULT_RULES as WORKER_RULES } from '../worker/social/rules.mjs';
+
+test('metaLoginUrl encodes redirect, state and scopes', () => {
+  const u = new URL(metaLoginUrl({ appId: '123', redirect: 'https://x.supabase.co/functions/v1/social-auth?platform=meta', state: 's1' }));
+  assert.equal(u.origin + u.pathname, 'https://www.facebook.com/v21.0/dialog/oauth');
+  assert.equal(u.searchParams.get('client_id'), '123'); assert.equal(u.searchParams.get('state'), 's1');
+  assert.equal(u.searchParams.get('redirect_uri'), 'https://x.supabase.co/functions/v1/social-auth?platform=meta');
+  assert.match(u.searchParams.get('scope'), /instagram_content_publish/); assert.equal(u.searchParams.get('response_type'), 'code');
+});
+test('tiktokLoginUrl', () => {
+  const u = new URL(tiktokLoginUrl({ clientKey: 'tk', redirect: 'https://r?platform=tiktok', state: 's2' }));
+  assert.equal(u.origin + u.pathname, 'https://www.tiktok.com/v2/auth/authorize/');
+  assert.equal(u.searchParams.get('client_key'), 'tk'); assert.equal(u.searchParams.get('scope'), 'user.info.basic,video.upload');
+});
+test('formToRules(rulesToForm(DEFAULT_RULES)) round-trips; app and worker defaults match', () => {
+  assert.deepEqual(formToRules(rulesToForm(APP_RULES)), { ...WORKER_RULES });
+  assert.deepEqual({ ...APP_RULES }, { ...WORKER_RULES });
+  const f = rulesToForm(APP_RULES);
+  assert.equal(f.escalate, 'شكوى\nاسترجاع فلوس\nسؤال عن السعر');
+  assert.deepEqual(formToRules({ ...f, perDay: '3', pillars: 'نصايح\n\n عروض ', days: ['1', '3'] }).pillars, ['نصايح', 'عروض']);
+  assert.equal(formToRules({ ...f, perDay: '3' }).perDay, 3);
+  assert.deepEqual(formToRules({ ...f, days: ['1', '3'] }).days, [1, 3]);
+});
+test('statusLabel', () => {
+  assert.equal(statusLabel({ status: 'published' }), 'منشور ✓');
+  assert.equal(statusLabel({ status: 'failed', error: 'النشر فشل: x' }), 'فشل: النشر فشل: x');
+  assert.equal(statusLabel({ status: 'draft_sent' }), 'مسودة على تيك توك — انشره من التطبيق');
+  assert.equal(statusLabel({ status: 'pending' }, { status: 'proposed' }), 'مستني موافقتك');
+  assert.equal(statusLabel({ status: 'pending' }, { status: 'scheduled' }), 'متجدول');
+});
+test('Cairo local time ↔ ISO (winter and summer)', () => {
+  assert.equal(cairoLocalToIso('2026-12-15T18:00'), '2026-12-15T16:00:00.000Z');
+  assert.equal(cairoLocalToIso('2026-07-15T18:00'), '2026-07-15T15:00:00.000Z');
+  assert.equal(isoToCairoLocal('2026-12-15T16:00:00.000Z'), '2026-12-15T18:00');
+  assert.equal(cairoLocalToIso(''), null);
+});

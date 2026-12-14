@@ -1,6 +1,6 @@
 // يخلي التطبيق يشتغل من غير نت
-const CACHE = 'ai-company-v6';
-const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/data.js', 'js/board.js', 'js/prompts.js', 'js/auth.js', 'js/local.js', 'js/cloud.js', 'js/config.js', 'vendor/supabase.js',
+const CACHE = 'ai-company-v7';
+const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/data.js', 'js/board.js', 'js/prompts.js', 'js/auth.js', 'js/local.js', 'js/cloud.js', 'js/config.js', 'js/social.js', 'js/pages.js', 'supabase/functions/social-auth/logic.js', 'vendor/supabase.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

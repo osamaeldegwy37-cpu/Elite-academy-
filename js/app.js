@@ -4,6 +4,7 @@ import { fillPrompt } from './prompts.js';
 import { makeLocal } from './local.js';
 import { makeCloud, MAX_FILE } from './cloud.js';
 import * as CFG from './config.js';
+import { makePages } from './pages.js';
 const { SUPABASE_URL, SUPABASE_KEY } = CFG;
 
 const store = (() => { try { localStorage.setItem('_t', '1'); localStorage.removeItem('_t'); return localStorage; } catch { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; }, removeItem: k => { delete m[k]; }, _s: m }; } })();
@@ -40,12 +41,16 @@ async function refresh() {
     [tasks, profile, messages] = await Promise.all([backend.listTasks(), backend.getProfile(), backend.listMessages ? backend.listMessages() : []]);
   } catch { toast('مقدرناش نجيب البيانات. اتأكد من النت'); }
   if (backend.social) await refreshSocial();
-  renderTeam(); renderBoard(); renderProfile(); renderChat(); renderLibrary();
+  renderTeam(); renderBoard(); renderProfile(); renderChat(); renderLibrary(); renderPages();
 }
 // بيانات الصفحات والمكتبة (لو جداولها لسه مش متعملة، بنعرض فاضي من غير ما نوقف التطبيق)
 async function refreshSocial() {
-  const [lib] = await Promise.allSettled([backend.listLibrary()]);
+  const [lib] = await Promise.allSettled([backend.listLibrary(), pages.load()]);
   library = lib.status === 'fulfilled' ? lib.value : [];
+}
+function renderPages() {
+  $('[data-tab="pages"]').hidden = !backend.social;
+  if (backend.social) pages.render();
 }
 
 /* ---------- الشات ---------- */
@@ -76,6 +81,7 @@ function renderChat() {
   const working = messages.some(m => m.role === 'user' && (m.status === 'new' || m.status === 'working'));
   list.innerHTML = messages.length ? messages.map(m => `<div class="msg ${m.role}">${esc(m.content)}${
       m.files.length ? `<div class="files">${m.files.map(fileHtml).join('')}</div>` : ''}${
+      m.postId ? `<button type="button" class="btn small" data-opencard="${esc(m.postId)}">افتح الكارت</button>` : ''}${
       m.role === 'user' ? `<span class="meta">${{ new: 'مستني الفريق…', working: 'الفريق شغّال…', done: '✓', error: '⚠️' }[m.status] || ''}</span>` : ''}</div>`).join('')
       + (working ? '<div class="typing">الفريق بيشتغل على طلبك… هتلاقي الردود هنا أول بأول</div>' : '')
     : `<div class="chat-empty">اكتب طلبك والفريق هيقسّمه ويشتغل عليه، حتى لو إنت برة.<div class="chips">${
@@ -154,9 +160,9 @@ $('#chatForm').addEventListener('submit', ev => { ev.preventDefault(); sendChat(
 $('#chatInput').addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && matchMedia('(min-width: 700px)').matches) { ev.preventDefault(); sendChat(ev.target.value); } });
 $('#chatInput').addEventListener('input', ev => { ev.target.style.height = 'auto'; ev.target.style.height = Math.min(ev.target.scrollHeight, 140) + 'px'; });
 
-function toast(msg) {
+function toast(msg, ms = 1600) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
-  clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 1600);
+  clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), ms);
 }
 
 async function copy(text) {
@@ -251,13 +257,25 @@ document.addEventListener('click', ev => {
   if (mv) { const { move: id, to } = mv.dataset; tasks = moveTask(tasks, id, to); return sync(() => backend.setStatus(id, to)); }
   const del = ev.target.closest('[data-del]');
   if (del) { const id = del.dataset.del; tasks = deleteTask(tasks, id); return sync(() => backend.removeTask(id)); }
+  const card = ev.target.closest('[data-opencard]');
+  if (card) { switchTab('pages'); const el = document.getElementById(`card-${card.dataset.opencard}`); if (el) el.scrollIntoView({ block: 'start' }); else toast('الكارت ده اتعامل معاه خلاص'); return; }
   const tab = ev.target.closest('[data-tab]');
-  if (tab) {
-    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b === tab));
-    document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === `tab-${tab.dataset.tab}`));
-    scrollTo(0, 0);
-  }
+  if (tab) switchTab(tab.dataset.tab);
 });
+function switchTab(name) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tab').forEach(s => s.classList.toggle('active', s.id === `tab-${name}`));
+  scrollTo(0, 0);
+}
+// راجعين من فيسبوك/تيك توك بعد الربط
+function handleHash() {
+  if (!location.hash.startsWith('#pages')) return;
+  const q = new URLSearchParams(location.hash.split('?')[1] || '');
+  if (backend.social) switchTab('pages');
+  if (q.get('connected')) toast('اتربطت ✓');
+  else if (q.get('error')) toast(q.get('error'), 5000);
+  history.replaceState(null, '', location.pathname + location.search);
+}
 $('#sheet').addEventListener('click', ev => { if (ev.target.id === 'sheet') ev.target.close(); });
 
 $('#taskEmp').innerHTML = EMPLOYEES.map(e => `<option value="${e.id}">${FACES[e.id]} ${e.name}</option>`).join('');
@@ -302,6 +320,7 @@ async function unlock() {
     ? 'متزامن أونلاين: المهام وبيانات البراند واحدة على كل الأجهزة ولكل الفريق.'
     : 'محفوظ على الجهاز ده بس.';
   await refresh();
+  handleHash();
 }
 
 window.__appReady = true;
@@ -331,10 +350,12 @@ $('#forgotBtn').addEventListener('click', () => {
   }
   box.dataset.confirm = ''; backend.reset(); showLock();
 });
-$('#logoutBtn').addEventListener('click', async () => { await backend.logout(); tasks = []; profile = {}; messages = []; showLock(); });
+$('#logoutBtn').addEventListener('click', async () => { await backend.logout(); tasks = []; profile = {}; messages = []; library = []; pending = []; renderChips(); showLock(); });
+
+const pages = makePages({ $, getBackend: () => backend, esc, toast, fileHtml, cfg: CFG, sheet: $('#sheet') });
 
 (async () => {
-  renderTeam(); renderBoard(); renderProfile(); renderChat(); renderLibrary();
+  renderTeam(); renderBoard(); renderProfile(); renderChat(); renderLibrary(); renderPages();
   const b = await pickBackend();
   if (!b) { showLock(); return lockErr('مقدرناش نوصل لقاعدة البيانات. اتأكد من النت وافتح التطبيق تاني.'); }
   backend = b;
