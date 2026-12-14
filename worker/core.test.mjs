@@ -59,3 +59,76 @@ test('planner crash marks message as error and tells the user', async () => {
   await w.tick();
   assert.equal(sb.db.messages[0].status, 'error'); assert.ok(sb.db.messages[1].content.includes('command not found'));
 });
+
+// ---------- الملفات والمكتبة والبوستات من الشات ----------
+import { existsSync, readFileSync } from 'node:fs';
+
+const ACCS = [{ id: 'fb', platform: 'facebook', external_id: 'p1', name: 'Elite', status: 'connected', rules: { mode: 'auto' } },
+  { id: 'ig', platform: 'instagram', external_id: 'ig1', name: '@elite', status: 'connected', rules: {}, rules_from: 'fb' },
+  { id: 'off', platform: 'tiktok', external_id: 'o', name: 'TT', status: 'connected', rules: { mode: 'off' } }];
+
+function socialRun({ publish, review = '{"pass":true,"reasons":[]}', msgFiles = [] } = {}) {
+  const WORK = mkdtempSync(join(tmpdir(), 'work-'));
+  const sb = fakeDb({
+    messages: [{ id: 'm9-aaaaaaaa', role: 'user', content: 'انزل بوست عن العرض', status: 'new', created_at: '1', files: msgFiles }],
+    social_accounts: ACCS, posts: [], post_targets: [], settings: [{ id: 1, team_enabled: true }],
+    library_files: [{ path: 'library/u1/tmpl.png', label: 'تمبلت بوست', type: 'image/png' }],
+  });
+  sb.db.files['uploads/library/u1/tmpl.png'] = Buffer.from('TMPL');
+  sb.db.files['uploads/chat/u2/a.png'] = Buffer.from('ATTACH');
+  const prompts = [];
+  const seen = {};
+  const runClaude = async (p, { json }) => {
+    prompts.push(p);
+    if (p.includes('جهّز البوست النهائي')) return JSON.stringify({ title: 'عرض الشتا', captions: { fb: 'كابشن فيس', ig: 'كابشن انستا' }, files: ['post.png'] });
+    if (p.includes('راجع البوست')) return review;
+    if (json) {
+      seen.attach = existsSync(join(WORK, 'input', 'm9-aaaaaaaa', 'a.png'));
+      seen.lib = existsSync(join(WORK, 'brand', 'library', 'tmpl.png'));
+      return JSON.stringify({ reply: 'تمام', tasks: [{ employee_id: 'designer', title: 'تصميم', prompt: 'صمم' }], publish });
+    }
+    writeFileSync(join(WORK, p.match(/بالظبط: (\S+)/)[1], 'post.png'), 'PNG');
+    return 'صممت البوست';
+  };
+  return { WORK, sb, prompts, seen, w: makeWorker({ sb, runClaude, WORK }) };
+}
+
+test('attachments are downloaded before planning and listed in the plan prompt', async () => {
+  const r = socialRun({ msgFiles: [{ path: 'chat/u2/a.png', name: 'a.png', type: 'image/png', bucket: 'uploads' }] });
+  await r.w.tick();
+  assert.equal(r.seen.attach, true); assert.equal(r.seen.lib, true);
+  assert.equal(readFileSync(join(r.WORK, 'brand', 'library', 'tmpl.png'), 'utf8'), 'TMPL');
+  assert.ok(r.prompts[0].includes('input/m9-aaaaaaaa/a.png') && r.prompts[0].includes('تمبلت بوست'));
+  assert.ok(r.prompts[1].includes('input/m9-aaaaaaaa/a.png'), 'task sees attachment');
+  assert.equal(r.sb.db.posts.length, 0, 'no publish block → no post');
+});
+
+test('chat order with publish creates proposed post with targets per account', async () => {
+  const r = socialRun({ publish: { accounts: ['all'], at: null, direct: false } });
+  await r.w.tick();
+  const [post] = r.sb.db.posts;
+  assert.equal(post.status, 'proposed'); assert.equal(post.origin, 'chat'); assert.equal(post.explicit, true); assert.equal(post.title, 'عرض الشتا');
+  assert.equal(post.message_id, 'm9-aaaaaaaa');
+  assert.equal(post.files.length, 1); assert.equal(post.files[0].name, 'post.png'); assert.equal(post.files[0].bucket, 'outputs');
+  assert.deepEqual(r.sb.db.post_targets.map(t => [t.account_id, t.caption, t.status]), [['fb', 'كابشن فيس', 'pending'], ['ig', 'كابشن انستا', 'pending']]);
+  const card = r.sb.db.messages.find(m => m.post_id === post.id);
+  assert.ok(card && card.content.includes('جهزت البوست'));
+  assert.ok(!r.prompts.find(p => p.includes('جهّز البوست النهائي')).includes('"off"'), 'paused account excluded');
+});
+
+test('direct order that passes review becomes approved; with a time becomes scheduled', async () => {
+  const a = socialRun({ publish: { accounts: ['fb'], at: null, direct: true } });
+  await a.w.tick();
+  assert.equal(a.sb.db.posts[0].status, 'approved'); assert.equal(a.sb.db.post_targets.length, 1);
+  const b = socialRun({ publish: { accounts: ['fb'], at: '2026-12-15T16:00:00Z', direct: true } });
+  await b.w.tick();
+  assert.equal(b.sb.db.posts[0].status, 'scheduled'); assert.equal(b.sb.db.posts[0].scheduled_at, '2026-12-15T16:00:00Z');
+});
+
+test('direct order failing review stays proposed with reasons', async () => {
+  const r = socialRun({ publish: { accounts: ['fb'], at: null, direct: true }, review: '{"pass":false,"reasons":["فيه سعر"]}' });
+  await r.w.tick();
+  assert.equal(r.sb.db.posts[0].status, 'proposed');
+  assert.deepEqual(r.sb.db.posts[0].review, { pass: false, reasons: ['فيه سعر'] });
+  assert.ok(r.sb.db.messages.some(m => m.content.includes('فيه سعر')));
+});

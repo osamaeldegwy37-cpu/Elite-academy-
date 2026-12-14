@@ -12,8 +12,8 @@ test('parsePlan drops unknown employees, empty fields, caps at 6', () => {
   assert.equal(p.tasks.length, 6); assert.ok(p.tasks.every(t => t.employee_id === 'writer'));
 });
 test('parsePlan falls back to plain reply on non-JSON', () => {
-  assert.deepEqual(parsePlan('أهلاً! إزيك؟'), { reply: 'أهلاً! إزيك؟', tasks: [] });
-  assert.deepEqual(parsePlan('{broken'), { reply: '{broken', tasks: [] });
+  assert.deepEqual(parsePlan('أهلاً! إزيك؟'), { reply: 'أهلاً! إزيك؟', tasks: [], publish: null });
+  assert.deepEqual(parsePlan('{broken'), { reply: '{broken', tasks: [], publish: null });
   assert.equal(parsePlan('').reply, 'تمام.');
 });
 test('plan prompt includes request, team ids and brand', () => {
@@ -35,4 +35,20 @@ test('resultText handles json and plain', () => {
 test('contentType and safeName', () => {
   assert.equal(contentType('a.PNG'), 'image/png'); assert.equal(contentType('x.bin'), 'application/octet-stream');
   assert.equal(safeName('بوست 1.png'), '_1.png'); assert.ok(!safeName('../../etc').includes('/'));
+});
+
+test('parsePlan reads publish block and drops unknown accounts', () => {
+  const t = JSON.stringify({ reply: 'x', tasks: [], publish: { accounts: ['fb', 'ghost', 'all'], at: '2026-12-15T18:00:00Z', direct: true } });
+  assert.deepEqual(parsePlan(t, { accountIds: ['fb', 'ig'] }).publish, { accounts: ['fb', 'all'], at: '2026-12-15T18:00:00Z', direct: true });
+  assert.equal(parsePlan(JSON.stringify({ reply: 'x', tasks: [] })).publish, null);
+  assert.equal(parsePlan(JSON.stringify({ reply: 'x', tasks: [], publish: { accounts: ['ghost'] } }), { accountIds: ['fb'] }).publish, null);
+  assert.equal(parsePlan(JSON.stringify({ reply: 'x', tasks: [], publish: { accounts: ['fb'], at: 'bad' } }), { accountIds: ['fb'] }).publish.at, null);
+});
+test('plan prompt lists attachments, library and accounts', () => {
+  const s = buildPlanPrompt('انزل بوست', {}, { files: ['input/m1/a.png'], library: [{ label: 'تمبلت بوست', path: 'brand/library/t.png' }], accounts: [{ id: 'fb', platform: 'facebook', name: 'Elite' }] });
+  assert.ok(s.includes('input/m1/a.png') && s.includes('تمبلت بوست') && s.includes('brand/library/t.png') && s.includes('"fb"') && s.includes('publish'));
+});
+test('buildTaskPrompt lists attachments and template line', () => {
+  const s = buildTaskPrompt({ employee_id: 'designer', title: 'بوست', prompt: 'صمم' }, { outDir: 'o', files: ['input/m1/a.png'], library: [{ label: 'لوجو', path: 'brand/library/l.png' }] });
+  assert.ok(s.includes('input/m1/a.png') && s.includes('brand/library/l.png') && s.includes('لو في تمبلت من صاحب الشركة، امشي عليه في التصميم.'));
 });
