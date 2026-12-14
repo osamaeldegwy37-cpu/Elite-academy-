@@ -18,7 +18,7 @@ export function makeTikTok({ fetch = globalThis.fetch, clientKey, clientSecret }
       body: new URLSearchParams({ client_key: clientKey, client_secret: clientSecret, grant_type: 'refresh_token', refresh_token: row.refresh_token || '' }).toString(),
     });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok || !j.access_token) throw new TikTokError(j.error === 'invalid_grant' ? 'invalid_grant' : j.error || 'token_expired', j.error_description || 'تجديد توكن تيك توك فشل');
+    if (!res.ok || !j.access_token) throw new TikTokError(j.error || (res.status >= 500 ? 'server_error' : 'token_expired'), j.error_description || 'تجديد توكن تيك توك فشل');
     return { access_token: j.access_token, refresh_token: j.refresh_token || row.refresh_token,
       expires_at: new Date(now.getTime() + Number(j.expires_in || 0) * 1000).toISOString(), changed: true };
   }

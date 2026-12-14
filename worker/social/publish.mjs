@@ -66,14 +66,18 @@ export function makePublisher({ sb, meta, tiktok, now = () => new Date(), log = 
       const fail = async msg => { failed++; await upd({ status: 'failed', error: msg }); };
       if (!acc) { await fail('الصفحة اتفصلت'); continue; }
       try {
-        const g = gate({ rules: effectiveRules(acc, accounts), teamEnabled: explicit ? true : await teamOn(), counts: await counts(acc.id), date: now(), explicit });
-        if (!g.ok) { await fail(`اتوقف: ${g.reason}`); continue; }
-        const token = await readToken(acc);
         let res = null;
-        if (t.status === 'publishing' && acc.platform !== 'tiktok') {
-          res = await meta.findRecent({ platform: acc.platform, objectId: acc.external_id, token, caption: t.caption, since: new Date(now().getTime() - 3600000) });
+        // تشغيل قبل كده وقع وهو بينشر: نشوف الأول هل نزل فعلاً، قبل أي حاجة تانية
+        if (t.status === 'publishing') {
+          if (acc.platform === 'tiktok') { await fail('ممكن يكون اترفع قبل ما التشغيل يقع — بص في مسودات تيك توك قبل ما تعيده'); continue; }
+          res = await meta.findRecent({ platform: acc.platform, objectId: acc.external_id, token: await readToken(acc), caption: t.caption, since: new Date(now().getTime() - 6 * 3600000) });
         }
-        if (!res) { await upd({ status: 'publishing' }); res = await sendTo(acc, post, t.caption, token); }
+        if (!res) {
+          const g = gate({ rules: effectiveRules(acc, accounts), teamEnabled: explicit ? true : await teamOn(), counts: await counts(acc.id), date: now(), explicit });
+          if (!g.ok) { await fail(`اتوقف: ${g.reason}`); continue; }
+          const token = await readToken(acc);
+          await upd({ status: 'publishing' }); res = await sendTo(acc, post, t.caption, token);
+        }
         await upd({ status: res.draft ? 'draft_sent' : 'published', external_id: res.id, permalink: res.permalink || null, error: null, published_at: now().toISOString() });
         check(await sb.from('activity').insert({ account_id: acc.id, kind: 'post', summary: res.draft ? `${post.title || 'بوست'} — مسودة على تيك توك` : post.title || 'بوست', link: res.permalink || null }));
         published++;

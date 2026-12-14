@@ -155,3 +155,20 @@ test('stopping the team mid-post stops the remaining targets of a shift post', a
   assert.equal(target(sb, 'T2').status, 'failed');
   assert.equal(target(sb, 'T2').error, 'اتوقف: الفريق متوقف');
 });
+
+test('stale tiktok target is not uploaded a second time', async () => {
+  const { sb, calls, pub } = setup({ targets: [{ id: 'T3', post_id: 'P1', account_id: 'tt', caption: 'c', status: 'publishing' }],
+    post: { explicit: true, files: [{ path: 'v.mp4', name: 'v.mp4', type: 'video/mp4' }] } });
+  await pub.publishPost(sb.db.posts[0]);
+  assert.ok(!calls.some(c => c[0] === 'tt'));
+  assert.equal(target(sb, 'T3').status, 'failed'); assert.match(target(sb, 'T3').error, /مسودات تيك توك/);
+});
+
+test('stale meta target that did post is recorded even if the gate now says no, and looks back 6 hours', async () => {
+  const { sb, calls, meta, pub } = setup({ settings: { id: 1, team_enabled: false },
+    targets: [{ id: 'T1', post_id: 'P1', account_id: 'fb', caption: 'cap fb', status: 'publishing' }] });
+  meta.findRecent = async a => { calls.push(['find', a]); return { id: 'p1_7', permalink: 'https://fb/p1_7' }; };
+  await pub.publishPost(sb.db.posts[0]);
+  assert.equal(target(sb, 'T1').status, 'published');
+  assert.equal(calls[0][1].since.toISOString(), new Date(NOW.getTime() - 6 * 3600000).toISOString());
+});

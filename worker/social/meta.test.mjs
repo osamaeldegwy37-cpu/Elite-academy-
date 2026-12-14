@@ -73,7 +73,7 @@ test('instagram poll gives up after 10 tries with Arabic error', async () => {
     ['GET /c1', () => ({ status_code: 'IN_PROGRESS' })],
   ]);
   await assert.rejects(makeMeta({ fetch, sleep }).publishInstagram({ igId: 'ig1', token: 'T', caption: 'x', imageUrls: ['a'] }),
-    e => e instanceof MetaError && /انستجرام/.test(e.message));
+    e => e instanceof MetaError && /انستجرام/.test(e.message) && !/هنحاول تاني/.test(e.message));
 });
 
 test('token error 190 → isAuth true; other errors isAuth false', async () => {

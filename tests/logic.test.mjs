@@ -37,7 +37,7 @@ test('fillPrompt with empty profile uses neutral text', () => {
 });
 
 // ---------- صفحاتي ----------
-import { metaLoginUrl, tiktokLoginUrl, redirectFor, rulesToForm, formToRules, rulesProblem, statusLabel, cairoLocalToIso, isoToCairoLocal, DEFAULT_RULES as APP_RULES } from '../js/social.js';
+import { metaLoginUrl, tiktokLoginUrl, redirectFor, rulesToForm, formToRules, rulesProblem, safeHref, statusLabel, cairoLocalToIso, isoToCairoLocal, DEFAULT_RULES as APP_RULES } from '../js/social.js';
 import { DEFAULT_RULES as WORKER_RULES } from '../worker/social/rules.mjs';
 
 test('metaLoginUrl encodes redirect, state and scopes', () => {
@@ -87,4 +87,13 @@ test('rulesProblem flags a posting window that ends before it starts', () => {
   assert.match(rulesProblem({ ...APP_RULES, from: '22:00', to: '10:00' }), /قبل/);
   assert.match(rulesProblem({ ...APP_RULES, from: '12:00', to: '12:00' }), /قبل/);
   assert.equal(rulesProblem({ ...APP_RULES, mode: 'off', from: '22:00', to: '10:00' }), null, 'stopped page needs no window');
+});
+
+test('safeHref only lets web links through', () => {
+  assert.equal(safeHref('https://facebook.com/p/1'), 'https://facebook.com/p/1');
+  assert.equal(safeHref('http://x.com'), 'http://x.com');
+  assert.equal(safeHref('javascript:alert(1)'), '');
+  assert.equal(safeHref(' JavaScript:alert(1)'), '');
+  assert.equal(safeHref('data:text/html,x'), '');
+  assert.equal(safeHref(null), '');
 });

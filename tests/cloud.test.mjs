@@ -35,6 +35,7 @@ function fakeClient({ rows = [], profile = null, session = null, loginError = nu
       signOut: async () => { calls.push({ logout: true }); return {}; },
       getUser: async () => ({ data: { user: session?.user ?? null } }),
     },
+    removeAllChannels: async () => { calls.push({ unsub: true }); return []; },
   };
 }
 
@@ -151,4 +152,10 @@ test('library add/remove, rules, team switch, replies', async () => {
 test('message rows carry postId', async () => {
   const c = fakeClient({ msgs: [{ id: 1, role: 'assistant', content: 'x', status: 'done', files: [], post_id: 'p1', created_at: 'a' }] });
   assert.equal((await makeCloud(c).listMessages())[0].postId, 'p1');
+});
+
+test('logout drops the live update channels', async () => {
+  const c = fakeClient();
+  await makeCloud(c).logout();
+  assert.ok(c.calls.some(x => x.unsub));
 });

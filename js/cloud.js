@@ -25,7 +25,7 @@ export function makeCloud(client) {
       const { error } = await client.auth.signInWithPassword({ email: e, password: pass });
       return !error;
     },
-    async logout() { await client.auth.signOut(); },
+    async logout() { await client.removeAllChannels?.(); await client.auth.signOut(); },
     async whoami() { const { data } = await client.auth.getUser(); return displayName(data?.user?.email); },
     async listTasks() {
       const { data, error } = await client.from('tasks').select('*').order('created_at', { ascending: false });

@@ -39,6 +39,9 @@ export function formToRules(f) {
   return out;
 }
 
+// روابط "افتح": نسمح بروابط الويب بس
+export const safeHref = u => (/^https?:\/\//i.test(String(u ?? '').trim()) ? String(u).trim() : '');
+
 // غلطة في القواعد تخلي الصفحة ماتنزلش حاجة أبداً
 export function rulesProblem(r) {
   if (r.mode !== 'off' && r.from >= r.to) return 'ساعة البداية لازم تبقى قبل ساعة النهاية';

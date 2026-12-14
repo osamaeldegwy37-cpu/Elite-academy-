@@ -47,7 +47,7 @@ export function makeMeta({ fetch = globalThis.fetch, version = 'v21.0', sleep = 
       if (status_code === 'ERROR' || status_code === 'EXPIRED') throw new MetaError(0, 'انستجرام رفض الملف (اتأكد من المقاس والنوع)');
       await sleep(3000);
     }
-    throw new MetaError(0, 'انستجرام اتأخر في تجهيز البوست، هنحاول تاني بعدين');
+    throw new MetaError(0, 'انستجرام اتأخر في تجهيز البوست — جرّب تنزله تاني من الكارت أو من الشات');
   }
 
   async function publishInstagram({ igId, token, caption, imageUrls = [], videoUrl }) {

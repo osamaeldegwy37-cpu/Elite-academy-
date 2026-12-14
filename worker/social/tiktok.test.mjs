@@ -42,3 +42,10 @@ test('invalid token → isAuth', async () => {
   await assert.rejects(makeTikTok({ fetch, clientKey: 'k', clientSecret: 's' }).uploadDraft({ token: 'A', videoBuffer: Buffer.alloc(10) }),
     e => e instanceof TikTokError && e.isAuth && e.code === 'access_token_invalid');
 });
+
+test('a tiktok server outage during refresh is not treated as a broken connection', async () => {
+  const { fetch } = fakeFetch(() => ({ status: 503, json: {} }));
+  await assert.rejects(makeTikTok({ fetch, clientKey: 'k', clientSecret: 's' }).ensureToken(row(60000), now), e => e instanceof TikTokError && !e.isAuth);
+  const bad = fakeFetch(() => ({ status: 400, json: { error: 'invalid_grant' } }));
+  await assert.rejects(makeTikTok({ fetch: bad.fetch, clientKey: 'k', clientSecret: 's' }).ensureToken(row(60000), now), e => e.isAuth);
+});

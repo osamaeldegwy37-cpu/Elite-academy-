@@ -1,5 +1,5 @@
 // تبويب "صفحاتي": الصفحات المتربطة، القواعد، الكروت اللي مستنية موافقتك، وسجل الشغل
-import { metaLoginUrl, tiktokLoginUrl, redirectFor, rulesToForm, formToRules, rulesProblem, statusLabel, cairoLocalToIso, isoToCairoLocal } from './social.js';
+import { metaLoginUrl, tiktokLoginUrl, redirectFor, rulesToForm, formToRules, rulesProblem, safeHref, statusLabel, cairoLocalToIso, isoToCairoLocal } from './social.js';
 
 const ICON = { facebook: '📘', instagram: '📸', tiktok: '🎵' };
 const PLATFORM = { facebook: 'فيسبوك', instagram: 'انستجرام', tiktok: 'تيك توك' };
@@ -78,10 +78,10 @@ export function makePages({ $, getBackend, esc, toast, fileHtml, cfg, sheet }) {
       ${waiting.length + replies.length ? '' : '<div class="empty">مفيش حاجة مستنياك دلوقتي 👌</div>'}
       <h2 class="sec">آخر البوستات</h2>
       ${recent.length ? recent.map(p => `<div class="card post-mini"><b>${esc(p.title || 'بوست')}</b>${p.scheduled_at && p.status === 'scheduled' ? `<span class="muted"> — ${when(p.scheduled_at)}</span>` : ''}
-        ${(p.post_targets || []).map(t => { const a = accById(t.account_id) || {}; return `<div class="muted">${ICON[a.platform] || ''} ${esc(statusLabel(t, p))}${t.permalink ? ` · <a href="${esc(t.permalink)}" target="_blank" rel="noopener">افتح</a>` : ''}</div>`; }).join('')}</div>`).join('')
+        ${(p.post_targets || []).map(t => { const a = accById(t.account_id) || {}; return `<div class="muted">${ICON[a.platform] || ''} ${esc(statusLabel(t, p))}${safeHref(t.permalink) ? ` · <a href="${esc(safeHref(t.permalink))}" target="_blank" rel="noopener">افتح</a>` : ''}</div>`; }).join('')}</div>`).join('')
         : '<div class="empty">لسه مفيش بوستات</div>'}
       <h2 class="sec">سجل الشغل</h2>
-      <div class="card">${activity.length ? activity.map(x => `<div class="log"><span class="muted">${when(x.created_at)}</span> ${esc(x.summary || x.kind)}${x.link ? ` · <a href="${esc(x.link)}" target="_blank" rel="noopener">افتح</a>` : ''}</div>`).join('') : '<div class="empty">لسه مفيش شغل</div>'}</div>`;
+      <div class="card">${activity.length ? activity.map(x => `<div class="log"><span class="muted">${when(x.created_at)}</span> ${esc(x.summary || x.kind)}${safeHref(x.link) ? ` · <a href="${esc(safeHref(x.link))}" target="_blank" rel="noopener">افتح</a>` : ''}</div>`).join('') : '<div class="empty">لسه مفيش شغل</div>'}</div>`;
   }
 
   async function act(fn, ok) {
