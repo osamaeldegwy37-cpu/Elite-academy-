@@ -42,6 +42,8 @@ function Install-Git {
 }
 
 New-Item -ItemType Directory -Force -Path $Tmp | Out-Null
+# Allow npm/gemini command scripts for this user (no admin needed)
+try { Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force -ErrorAction Stop } catch { }
 
 Say 'Step 1/5: Checking required programs (Node.js, Git)'
 if (-not (Has 'node')) { Install-Node; Refresh-Path }
@@ -53,7 +55,7 @@ Write-Host "   Node $(node --version) OK, $(git --version) OK"
 Say 'Step 2/5: Installing Gemini CLI (the free AI brain)'
 if ($env:SKIP_GEMINI -eq '1') { Write-Host '   skipped' }
 elseif (Has 'gemini') { Write-Host '   Gemini CLI already installed OK' }
-else { & npm install -g '@google/gemini-cli'; Refresh-Path; if (-not (Has 'gemini')) { Warn 'Gemini CLI did not install. Close PowerShell, open it again and run: npm install -g @google/gemini-cli' } }
+else { & npm.cmd install -g '@google/gemini-cli'; Refresh-Path; if (-not (Has 'gemini')) { Warn 'Gemini CLI did not install. Close PowerShell, open it again and run: npm.cmd install -g @google/gemini-cli' } }
 
 Say "Step 3/5: Creating company folder: $Dir"
 foreach ($d in 'tools','work\output','work\photos','work\research') { New-Item -ItemType Directory -Force -Path (Join-Path $Dir $d) | Out-Null }
