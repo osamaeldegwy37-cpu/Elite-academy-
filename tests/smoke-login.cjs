@@ -3,6 +3,8 @@ const out = process.argv[2] || require('os').tmpdir();
 (async () => {
   const b = await chromium.launch(); const errors = [];
   const ctx = await b.newContext({ viewport: { width: 375, height: 812 } });
+  // وضع محلي: من غير قاعدة بيانات
+  await ctx.route('**/js/config.js', rt => rt.fulfill({ contentType: 'text/javascript', body: "export const SUPABASE_URL=''; export const SUPABASE_KEY='';" }));
   const p = await ctx.newPage();
   p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()));
   await p.goto('http://localhost:8765/');

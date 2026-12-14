@@ -1,0 +1,56 @@
+# فريق الشركة على سيرفرات GitHub: بينفذ أوامر الشات من التطبيق حتى لو اللاب مقفول
+name: team-worker
+
+on:
+  repository_dispatch:
+    types: [chat]          # فوري: Supabase بيبعته أول ما توصل رسالة (اختياري)
+  schedule:
+    - cron: '*/5 * * * *'  # احتياطي: يشيّك كل ٥ دقايق
+  workflow_dispatch:       # تشغيل يدوي من صفحة Actions
+
+concurrency:
+  group: team-worker
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  work:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      WORKER_EMAIL: ${{ secrets.WORKER_EMAIL }}
+      WORKER_PASSWORD: ${{ secrets.WORKER_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+
+      - name: Install worker
+        working-directory: worker
+        run: npm ci --no-audit --no-fund
+
+      - name: Any new messages?
+        id: check
+        working-directory: worker
+        run: node worker.mjs --check >> "$GITHUB_OUTPUT"
+
+      - name: Prepare the team (Claude Code + tools)
+        if: steps.check.outputs.pending == 'true'
+        run: |
+          npm install -g @anthropic-ai/claude-code --no-audit --no-fund
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          AI_COMPANY_DIR="$RUNNER_TEMP/ai-company" SKIP_BRAIN=1 bash setup/install.sh > /dev/null
+
+      - name: Do the work
+        if: steps.check.outputs.pending == 'true'
+        working-directory: worker
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          WORK_DIR: ${{ runner.temp }}/ai-company/work
+        run: node worker.mjs --once

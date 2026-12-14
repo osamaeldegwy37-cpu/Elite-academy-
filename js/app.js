@@ -7,13 +7,14 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 const store = (() => { try { localStorage.setItem('_t', '1'); localStorage.removeItem('_t'); return localStorage; } catch { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; }, removeItem: k => { delete m[k]; }, _s: m }; } })();
 const $ = s => document.querySelector(s);
-const FACES = { designer: '🎨', editor: '🎬', artist3d: '🧊', researcher: '🔎', pm: '🗂️', reviewer: '📝', accountant: '🧮', hands: '🖐️', supervisor: '🛰️', remote: '📱' };
+const FACES = { designer: '🎨', editor: '🎬', artist3d: '🧊', researcher: '🔎', pm: '🗂️', reviewer: '📝', accountant: '🧮', hands: '🖐️', supervisor: '🛰️', remote: '📱', writer: '✍️' };
 const STATUS_NAMES = { todo: 'مطلوب', doing: 'شغّال', done: 'خلص' };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const empById = id => EMPLOYEES.find(e => e.id === id);
 
 let tasks = [];
 let profile = {};
+let messages = [];
 let backend = makeLocal(store);
 
 async function pickBackend() {
@@ -32,10 +33,57 @@ async function sync(change) {
   try { await change(); } catch { toast('مقدرناش نحفظ. اتأكد من النت'); await refresh(); }
 }
 async function refresh() {
-  try { [tasks, profile] = await Promise.all([backend.listTasks(), backend.getProfile()]); }
-  catch { toast('مقدرناش نجيب البيانات. اتأكد من النت'); }
-  renderTeam(); renderBoard(); renderProfile();
+  try {
+    [tasks, profile, messages] = await Promise.all([backend.listTasks(), backend.getProfile(), backend.listMessages ? backend.listMessages() : []]);
+  } catch { toast('مقدرناش نجيب البيانات. اتأكد من النت'); }
+  renderTeam(); renderBoard(); renderProfile(); renderChat();
 }
+
+/* ---------- الشات ---------- */
+const SUGGESTIONS = ['هات ١٠ أفكار محتوى للأسبوع ده', 'اعمل خطة محتوى للشهر', 'صمم بوست كاروسيل عن خدماتنا', 'اكتب ٥ كابشنز لإنستجرام'];
+const fileCache = new Map();
+function fileHtml(f) {
+  const id = 'f' + btoa(unescape(encodeURIComponent(f.path))).replace(/[^a-z0-9]/gi, '');
+  const type = String(f.type || '');
+  queueMicrotask(async () => {
+    try {
+      if (!fileCache.has(f.path)) fileCache.set(f.path, await backend.fileUrl(f.path));
+      const el = document.getElementById(id); if (!el) return;
+      const url = fileCache.get(f.path);
+      el.innerHTML = type.startsWith('image/') ? `<a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="${esc(f.name)}" loading="lazy"></a>`
+        : type.startsWith('video/') ? `<video src="${url}" controls playsinline preload="metadata"></video>`
+        : `<a href="${url}" target="_blank" rel="noopener">📎 ${esc(f.name)}</a>`;
+    } catch {}
+  });
+  return `<div id="${id}">⏳ ${esc(f.name)}</div>`;
+}
+function renderChat() {
+  const cloud = backend.mode === 'cloud';
+  $('#chatOff').hidden = cloud; $('#chatOn').hidden = !cloud;
+  if (!cloud) return;
+  const list = $('#chatList');
+  const atBottom = innerHeight + scrollY >= document.body.scrollHeight - 80;
+  const working = messages.some(m => m.role === 'user' && (m.status === 'new' || m.status === 'working'));
+  list.innerHTML = messages.length ? messages.map(m => `<div class="msg ${m.role}">${esc(m.content)}${
+      m.files.length ? `<div class="files">${m.files.map(fileHtml).join('')}</div>` : ''}${
+      m.role === 'user' ? `<span class="meta">${{ new: 'مستني الفريق…', working: 'الفريق شغّال…', done: '✓', error: '⚠️' }[m.status] || ''}</span>` : ''}</div>`).join('')
+      + (working ? '<div class="typing">الفريق بيشتغل على طلبك… هتلاقي الردود هنا أول بأول</div>' : '')
+    : `<div class="chat-empty">اكتب طلبك والفريق هيقسّمه ويشتغل عليه، حتى لو إنت برة.<div class="chips">${
+        SUGGESTIONS.map(t => `<button type="button" class="chip" data-suggest="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
+  if (atBottom || renderChat.first !== false) { renderChat.first = false; scrollTo(0, document.body.scrollHeight); }
+}
+async function sendChat(text) {
+  const t = String(text).trim(); if (!t) return;
+  $('#chatInput').value = ''; $('#chatSend').disabled = true;
+  messages = [...messages, { id: 'tmp', role: 'user', content: t, status: 'new', files: [] }]; renderChat();
+  scrollTo(0, document.body.scrollHeight);
+  try { await backend.sendMessage(t); await refresh(); }
+  catch { toast('الرسالة ما اتبعتتش. اتأكد من النت'); $('#chatInput').value = t; messages = messages.filter(m => m.id !== 'tmp'); renderChat(); }
+  finally { $('#chatSend').disabled = false; }
+}
+$('#chatForm').addEventListener('submit', ev => { ev.preventDefault(); sendChat($('#chatInput').value); });
+$('#chatInput').addEventListener('keydown', ev => { if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && matchMedia('(min-width: 700px)').matches) { ev.preventDefault(); sendChat(ev.target.value); } });
+$('#chatInput').addEventListener('input', ev => { ev.target.style.height = 'auto'; ev.target.style.height = Math.min(ev.target.scrollHeight, 140) + 'px'; });
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
@@ -108,6 +156,8 @@ function renderBoard() {
         const e = empById(t.employeeId);
         return `<div class="task"><div class="t">${esc(t.title)}</div>
           <div class="who">${e ? `${FACES[e.id]} ${e.name}` : 'بدون موظف'}</div>
+          ${t.result ? `<details><summary>النتيجة${t.files?.length ? ` و${t.files.length} ملف` : ''}</summary><pre>${esc(t.result)}</pre>${
+            t.files?.length ? `<div class="msg" style="padding:0;max-width:100%"><div class="files">${t.files.map(fileHtml).join('')}</div></div>` : ''}</details>` : ''}
           <div class="row">
             ${si > 0 ? `<button class="btn small ghost" data-move="${t.id}" data-to="${STATUSES[si - 1]}">→ ${STATUS_NAMES[STATUSES[si - 1]]}</button>` : ''}
             ${si < 2 ? `<button class="btn small" data-move="${t.id}" data-to="${STATUSES[si + 1]}">${STATUS_NAMES[STATUSES[si + 1]]} ←</button>` : ''}
@@ -126,6 +176,7 @@ function renderProfile() {
 
 /* ---------- الأحداث ---------- */
 document.addEventListener('click', ev => {
+  const sug = ev.target.closest('[data-suggest]'); if (sug) return sendChat(sug.dataset.suggest);
   const emp = ev.target.closest('[data-emp]'); if (emp) return openEmployee(emp.dataset.emp);
   const mv = ev.target.closest('[data-move]');
   if (mv) { const { move: id, to } = mv.dataset; tasks = moveTask(tasks, id, to); return sync(() => backend.setStatus(id, to)); }
@@ -211,10 +262,10 @@ $('#forgotBtn').addEventListener('click', () => {
   }
   box.dataset.confirm = ''; backend.reset(); showLock();
 });
-$('#logoutBtn').addEventListener('click', async () => { await backend.logout(); tasks = []; profile = {}; showLock(); });
+$('#logoutBtn').addEventListener('click', async () => { await backend.logout(); tasks = []; profile = {}; messages = []; showLock(); });
 
 (async () => {
-  renderTeam(); renderBoard(); renderProfile();
+  renderTeam(); renderBoard(); renderProfile(); renderChat();
   const b = await pickBackend();
   if (!b) { showLock(); return lockErr('مقدرناش نوصل لقاعدة البيانات. اتأكد من النت وافتح التطبيق تاني.'); }
   backend = b;

@@ -1,0 +1,53 @@
+// "الموظف الآلي": شغّال على اللابتوب، بيستلم رسايل الشات من التطبيق، ويوزّعها على الفريق وينفذها بـ Claude Code
+import { createClient } from '@supabase/supabase-js';
+import { spawn } from 'node:child_process';
+import { readFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { claudeArgs, resultText } from './lib.mjs';
+import { makeWorker } from './core.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const env = Object.fromEntries((existsSync(join(HERE, '.env')) ? readFileSync(join(HERE, '.env'), 'utf8') : '')
+  .split(/\r?\n/).map(l => l.match(/^\s*([A-Z_]+)\s*=\s*(.*)\s*$/)).filter(Boolean).map(m => [m[1], m[2].replace(/^['"]|['"]$/g, '')]));
+// الرابط والمفتاح العام بيتقروا من js/config.js لو مش موجودين في .env
+const appCfg = (() => { try { const t = readFileSync(join(HERE, '..', 'js', 'config.js'), 'utf8'); const g = k => (t.match(new RegExp(k + "\\s*=\\s*'([^']*)'")) || [])[1] || ''; return { SUPABASE_URL: g('SUPABASE_URL'), SUPABASE_KEY: g('SUPABASE_KEY') }; } catch { return {}; } })();
+const cfg = k => process.env[k] || env[k] || appCfg[k] || '';
+const ONCE = process.argv.includes('--once'), CHECK = process.argv.includes('--check');
+
+const WORK = cfg('WORK_DIR') || join(HERE, '..', 'work');
+const CLAUDE = cfg('CLAUDE_BIN') || (process.platform === 'win32' ? 'claude.exe' : 'claude');
+const POLL_MS = 4000;
+const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
+
+function runClaude(prompt, opts) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(CLAUDE, claudeArgs(prompt, opts), { cwd: WORK, shell: false, windowsHide: true });
+    let out = '', err = '';
+    p.stdout.on('data', d => (out += d)); p.stderr.on('data', d => (err += d));
+    p.on('error', reject);
+    p.on('close', code => (code === 0 ? resolve(resultText(out)) : reject(new Error(err.trim() || out.trim() || `claude exit ${code}`))));
+  });
+}
+
+async function main() {
+  const url = cfg('SUPABASE_URL'), key = cfg('SUPABASE_KEY'), email = cfg('WORKER_EMAIL'), password = cfg('WORKER_PASSWORD');
+  if (!url || !key || !email || !password) { console.error('ناقص بيانات في worker/.env (SUPABASE_URL, SUPABASE_KEY, WORKER_EMAIL, WORKER_PASSWORD)'); process.exit(1); }
+  const sb = createClient(url, key, { auth: { persistSession: false } });
+  const { error: loginErr } = await sb.auth.signInWithPassword({ email, password });
+  if (loginErr) { console.error('الدخول فشل:', loginErr.message); process.exit(1); }
+  if (!CHECK) log(ONCE ? '✅ بنشوف الطلبات الجديدة…' : '✅ الموظف الآلي شغّال ومستني أوامرك من التطبيق… (سيب الشباك ده مفتوح)');
+
+  if (CHECK) {
+    const { data } = await sb.from('messages').select('id').eq('role', 'user').eq('status', 'new').limit(1);
+    console.log(`pending=${data?.length ? 'true' : 'false'}`); return;
+  }
+  const worker = makeWorker({ sb, runClaude, WORK, log });
+  for (;;) {
+    let busy = false;
+    try { busy = await worker.tick(); } catch (e) { log('مشكلة اتصال، هحاول تاني…', e.message); }
+    if (!busy && ONCE) { log('مفيش طلبات تانية.'); return; }
+    if (!busy) await new Promise(r => setTimeout(r, POLL_MS));
+  }
+}
+main().catch(e => { console.error(e.message); process.exit(1); });

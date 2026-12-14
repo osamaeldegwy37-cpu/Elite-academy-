@@ -59,6 +59,15 @@ export const EMPLOYEES = [
     ],
   },
   {
+    id: 'writer', num: '11', dept: 'brain', name: 'كاتب المحتوى', tool: 'Claude',
+    repo: 'https://github.com/obra/superpowers',
+    desc: 'بيكتب الكابشنز والسكريبتات والهاشتاجات بالعامية المصرية وبأسلوب البراند. المدير بيدّيله شغل الكتابة لوحده في الشات.',
+    prompts: [
+      { title: '٥ كابشنز', text: 'اكتب ٥ كابشنز لـ {brand} على {platform} عن [الموضوع]، بالعامية المصرية، ومع كل واحد ٥ هاشتاجات.' },
+      { title: 'سكريبت ريل', text: 'اكتب سكريبت ريل ٣٠ ثانية لـ {brand} يناسب {audience}: هوك في أول ٣ ثواني، ٣ نقط، وكول تو أكشن.' },
+    ],
+  },
+  {
     id: 'reviewer', num: '06', dept: 'brain', name: 'المراجع', tool: 'plannotator',
     repo: 'https://github.com/backnotprop/plannotator',
     desc: 'بيفتحلك أي خطة يكتبها الذكاء الاصطناعي في صفحة تقدر تعلّق عليها وتعدّل قبل ما تتنفذ. إنت صاحب القرار.',

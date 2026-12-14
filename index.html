@@ -31,7 +31,21 @@
   </header>
 
   <main>
-    <section id="tab-team" class="tab active" aria-label="الفريق"></section>
+    <section id="tab-chat" class="tab active" aria-label="الشات">
+      <div id="chatOff" class="card prose" hidden>
+        <h2>الشات محتاج قاعدة البيانات</h2>
+        <p class="muted">الشات والتنفيذ التلقائي بيشتغلوا لما التطبيق يبقى متوصل بـ Supabase. شوف دليل الإعداد في صفحة ابدأ.</p>
+      </div>
+      <div id="chatOn">
+        <div id="chatList" class="chat" aria-live="polite"></div>
+        <form id="chatForm" class="chat-form">
+          <textarea id="chatInput" rows="1" placeholder="اكتب طلبك… مثلاً: عايز ٣ بوستات وريل لعرض رمضان"></textarea>
+          <button class="btn" id="chatSend" aria-label="إرسال">إرسال</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="tab-team" class="tab" aria-label="الفريق"></section>
 
     <section id="tab-board" class="tab" aria-label="المهام">
       <form id="taskForm" class="card add-task">
@@ -79,7 +93,8 @@
   </main>
 
   <nav class="tabs" role="tablist">
-    <button data-tab="team" class="active">👥<span>الفريق</span></button>
+    <button data-tab="chat" class="active">💬<span>الشات</span></button>
+    <button data-tab="team">👥<span>الفريق</span></button>
     <button data-tab="board">📋<span>المهام</span></button>
     <button data-tab="brand">🏷️<span>البراند</span></button>
     <button data-tab="start">🚀<span>ابدأ</span></button>

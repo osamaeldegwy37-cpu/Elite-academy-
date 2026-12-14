@@ -2,21 +2,21 @@
 const { chromium } = require('playwright');
 const BASE = process.argv[2] || 'http://localhost:8765/';
 const FAKE = `
-window.__db = window.__db || { tasks: [], profile: null, users: { 'boss@co.com': 'pass1234' }, session: null };
+window.__db = window.__db || { tasks: [], messages: [], profile: null, users: { 'boss@co.com': 'pass1234' }, session: null };
 window.supabase = { createClient: () => {
   const db = window.__db, subs = [];
   const fire = () => subs.forEach(f => setTimeout(f, 0));
   const from = table => { const st = { op: 'select', f: [] }; const run = () => {
-      if (st.op === 'select') return { data: table === 'tasks' ? [...db.tasks].sort((a,b)=>b.created_at-a.created_at) : db.profile, error: null };
-      if (st.op === 'insert') db.tasks.push(st.v);
+      if (st.op === 'select') return { data: table === 'tasks' ? [...db.tasks].sort((a,b)=>b.created_at-a.created_at) : table === 'messages' ? [...db.messages].reverse() : db.profile, error: null };
+      if (st.op === 'insert') (table === 'messages' ? db.messages : db.tasks).push({ status: 'new', files: [], created_at: Date.now(), id: Math.random(), ...st.v });
       if (st.op === 'update') db.tasks.filter(t => t.id === st.f[0][1]).forEach(t => Object.assign(t, st.v));
       if (st.op === 'delete') db.tasks = db.tasks.filter(t => t.id !== st.f[0][1]);
       if (st.op === 'upsert') db.profile = st.v;
       fire(); return { data: null, error: null }; };
     const a = { select(){st.op='select';return a}, order(){return a}, insert(v){st.op='insert';st.v=v;return a}, update(v){st.op='update';st.v=v;return a},
-      upsert(v){st.op='upsert';st.v=v;return a}, delete(){st.op='delete';return a}, eq(c,v){st.f.push([c,v]);return a},
+      upsert(v){st.op='upsert';st.v=v;return a}, delete(){st.op='delete';return a}, eq(c,v){st.f.push([c,v]);return a}, neq(){return a}, limit(){return a},
       maybeSingle(){return Promise.resolve(run())}, then(r,j){return Promise.resolve(run()).then(r,j)} }; return a; };
-  return { from,
+  return { from, storage: { from: () => ({ createSignedUrl: async p => ({ data: { signedUrl: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%2210%22/%3E' }, error: null }) }) },
     channel: () => { const ch = { on(_, __, cb){ subs.push(cb); return ch; }, subscribe(){ return ch; } }; return ch; },
     auth: {
       getSession: async () => ({ data: { session: db.session } }),
@@ -42,6 +42,19 @@ window.supabase = { createClient: () => {
   await p.waitForSelector('#lockErr:not([hidden])'); r.wrong = await p.textContent('#lockErr');
   await p.fill('#lockPass', 'pass1234'); await p.click('#lockBtn');
   await p.waitForFunction(() => !document.body.classList.contains('locked'));
+  // الشات
+  r.chatVisible = await p.isVisible('#chatForm');
+  r.chips = await p.locator('[data-suggest]').count();
+  await p.fill('#chatInput', 'عايز حملة رمضان'); await p.click('#chatSend');
+  await p.waitForFunction(() => window.__db.messages.length === 1);
+  r.sent = await p.evaluate(() => [window.__db.messages[0].role, window.__db.messages[0].content]);
+  r.waiting = await p.textContent('#chatList');
+  await p.evaluate(() => { const db = window.__db; db.messages[0].status = 'working';
+    db.messages.push({ id: 'a1', role: 'assistant', content: '✅ المصمم — بوست\n\nعملت البوست', status: 'done', files: [{ path: 't/1.png', name: 'post.png', type: 'image/png' }], created_at: Date.now() }); });
+  await p.fill('#chatInput', 'كمان كابشن'); await p.click('#chatSend');
+  await p.waitForSelector('.msg.assistant img');
+  r.assistantShown = await p.textContent('.msg.assistant');
+  await p.screenshot({ path: require('os').tmpdir() + '/chat.png' });
   await p.click('[data-tab="board"]'); await p.fill('#taskTitle', 'ريل العرض'); await p.click('#taskForm .btn');
   await p.waitForSelector('.col.todo .task'); await p.click('.col.todo [data-move]');
   await p.waitForSelector('.col.doing .task');
