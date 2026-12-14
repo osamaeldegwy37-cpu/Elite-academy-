@@ -184,6 +184,7 @@ async function unlock() {
   await refresh();
 }
 
+window.__appReady = true;
 $('#lockForm').addEventListener('submit', async ev => {
   ev.preventDefault();
   const u = $('#lockUser').value, p = $('#lockPass').value;
