@@ -17,7 +17,7 @@
       <div class="logo"><span class="dot"></span> مكتب الشركة</div>
       <h2 id="lockTitle">تسجيل الدخول</h2>
       <p id="lockHint" class="muted"></p>
-      <label>اسم المستخدم <input id="lockUser" name="username" autocomplete="username" required></label>
+      <label id="lockUserLabel">اسم المستخدم <input id="lockUser" name="username" autocomplete="username" required></label>
       <label>الباسورد <input id="lockPass" name="password" type="password" autocomplete="current-password" required></label>
       <label id="lockPass2Row" hidden>تأكيد الباسورد <input id="lockPass2" type="password" autocomplete="new-password"></label>
       <p id="lockErr" class="err" hidden></p>
@@ -56,6 +56,7 @@
       <div class="card form" style="margin-top:12px">
         <h2>حسابي</h2>
         <p class="muted">داخل باسم: <b id="whoami"></b></p>
+        <p class="muted" id="syncNote"></p>
         <button class="btn ghost" id="logoutBtn">تسجيل خروج</button>
       </div>
     </section>

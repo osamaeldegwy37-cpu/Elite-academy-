@@ -1,7 +1,9 @@
 import { DEPARTMENTS, EMPLOYEES } from './data.js';
-import { STATUSES, createTask, moveTask, deleteTask, loadTasks, saveTasks } from './board.js';
-import { fillPrompt, loadProfile, saveProfile } from './prompts.js';
-import { hasAccount, createAccount, verifyLogin, isLoggedIn, setLoggedIn, logout, resetAll, accountName } from './auth.js';
+import { STATUSES, createTask, moveTask, deleteTask } from './board.js';
+import { fillPrompt } from './prompts.js';
+import { makeLocal } from './local.js';
+import { makeCloud } from './cloud.js';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 const store = (() => { try { localStorage.setItem('_t', '1'); localStorage.removeItem('_t'); return localStorage; } catch { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; }, removeItem: k => { delete m[k]; }, _s: m }; } })();
 const $ = s => document.querySelector(s);
@@ -10,8 +12,30 @@ const STATUS_NAMES = { todo: 'مطلوب', doing: 'شغّال', done: 'خلص' }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const empById = id => EMPLOYEES.find(e => e.id === id);
 
-let tasks = loadTasks(store);
-let profile = loadProfile(store);
+let tasks = [];
+let profile = {};
+let backend = makeLocal(store);
+
+async function pickBackend() {
+  if (!SUPABASE_URL || !SUPABASE_KEY) return makeLocal(store);
+  try {
+    if (!window.supabase) await new Promise((res, rej) => {
+      const sc = document.createElement('script'); sc.src = 'vendor/supabase.js'; sc.onload = res; sc.onerror = rej; document.head.append(sc);
+    });
+    return makeCloud(window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY));
+  } catch { return null; }
+}
+
+// أي تعديل: نطبقه فوراً على الشاشة، ونبعته للتخزين، ولو فشل نرجّع آخر نسخة محفوظة
+async function sync(change) {
+  renderBoard(); renderTeam();
+  try { await change(); } catch { toast('مقدرناش نحفظ. اتأكد من النت'); await refresh(); }
+}
+async function refresh() {
+  try { [tasks, profile] = await Promise.all([backend.listTasks(), backend.getProfile()]); }
+  catch { toast('مقدرناش نجيب البيانات. اتأكد من النت'); }
+  renderTeam(); renderBoard(); renderProfile();
+}
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.hidden = false;
@@ -73,9 +97,8 @@ function openEmployee(id) {
 /* ---------- المهام ---------- */
 function addTask(title, empId) {
   const t = createTask(title, empId); if (!t) return false;
-  tasks = [t, ...tasks]; persist(); return true;
+  tasks = [t, ...tasks]; sync(() => backend.addTask(t)); return true;
 }
-function persist() { saveTasks(store, tasks); renderBoard(); renderTeam(); }
 
 function renderBoard() {
   $('#board').innerHTML = STATUSES.map((s, si) => {
@@ -104,8 +127,10 @@ function renderProfile() {
 /* ---------- الأحداث ---------- */
 document.addEventListener('click', ev => {
   const emp = ev.target.closest('[data-emp]'); if (emp) return openEmployee(emp.dataset.emp);
-  const mv = ev.target.closest('[data-move]'); if (mv) { tasks = moveTask(tasks, mv.dataset.move, mv.dataset.to); return persist(); }
-  const del = ev.target.closest('[data-del]'); if (del) { tasks = deleteTask(tasks, del.dataset.del); return persist(); }
+  const mv = ev.target.closest('[data-move]');
+  if (mv) { const { move: id, to } = mv.dataset; tasks = moveTask(tasks, id, to); return sync(() => backend.setStatus(id, to)); }
+  const del = ev.target.closest('[data-del]');
+  if (del) { const id = del.dataset.del; tasks = deleteTask(tasks, id); return sync(() => backend.removeTask(id)); }
   const tab = ev.target.closest('[data-tab]');
   if (tab) {
     document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b === tab));
@@ -121,54 +146,60 @@ $('#taskForm').addEventListener('submit', ev => {
   if (addTask($('#taskTitle').value, $('#taskEmp').value)) $('#taskTitle').value = '';
   else $('#taskTitle').focus();
 });
-$('#profileForm').addEventListener('submit', ev => {
+$('#profileForm').addEventListener('submit', async ev => {
   ev.preventDefault();
   const f = ev.target; profile = Object.fromEntries(['brand', 'niche', 'audience', 'platform'].map(k => [k, f.elements[k].value.trim()]));
-  saveProfile(store, profile); renderProfile();
-  const m = $('#savedMsg'); m.hidden = false; setTimeout(() => (m.hidden = true), 1500);
+  renderProfile();
+  try { await backend.saveProfile(profile); const m = $('#savedMsg'); m.hidden = false; setTimeout(() => (m.hidden = true), 1500); }
+  catch { toast('مقدرناش نحفظ. اتأكد من النت'); }
 });
 
-renderTeam(); renderBoard(); renderProfile();
-
 /* ---------- الدخول ---------- */
+const lockErr = m => { const e = $('#lockErr'); e.textContent = m; e.hidden = false; };
+const firstRun = () => backend.mode === 'local' && backend.needsSetup();
+
 function showLock() {
-  const first = !hasAccount(store);
+  const first = firstRun(), cloud = backend.mode === 'cloud';
   document.body.classList.add('locked');
   $('#lockTitle').textContent = first ? 'إنشاء حساب للتطبيق' : 'تسجيل الدخول';
-  $('#lockHint').textContent = first
-    ? 'أول مرة على الجهاز ده: اختار اسم مستخدم وباسورد (٦ حروف أو أكتر). هتحتاجهم كل ما تفتح التطبيق.'
-    : 'ادخل باسم المستخدم والباسورد بتوعك.';
+  $('#lockHint').textContent = cloud
+    ? 'ادخل بالإيميل والباسورد بتوعك. الحساب واحد على كل الأجهزة.'
+    : first ? 'أول مرة على الجهاز ده: اختار اسم مستخدم وباسورد (٦ حروف أو أكتر). هتحتاجهم كل ما تفتح التطبيق.'
+            : 'ادخل باسم المستخدم والباسورد بتوعك.';
+  $('#lockUserLabel').firstChild.textContent = cloud ? 'الإيميل ' : 'اسم المستخدم ';
+  $('#lockUser').type = cloud ? 'email' : 'text';
   $('#lockPass2Row').hidden = !first;
   $('#lockPass').autocomplete = first ? 'new-password' : 'current-password';
   $('#lockBtn').textContent = first ? 'إنشاء الحساب' : 'دخول';
-  $('#forgotBtn').hidden = first;
+  $('#forgotBtn').hidden = first || cloud;
   $('#lockErr').hidden = true;
   $('#lockPass').value = ''; $('#lockPass2').value = '';
 }
-function unlock() {
+async function unlock() {
   document.body.classList.remove('locked');
-  $('#whoami').textContent = accountName(store);
-  tasks = loadTasks(store); profile = loadProfile(store);
-  renderTeam(); renderBoard(); renderProfile();
+  $('#whoami').textContent = await backend.whoami();
+  $('#syncNote').textContent = backend.mode === 'cloud'
+    ? 'متزامن أونلاين: المهام وبيانات البراند واحدة على كل الأجهزة ولكل الفريق.'
+    : 'محفوظ على الجهاز ده بس.';
+  await refresh();
 }
-const lockErr = m => { const e = $('#lockErr'); e.textContent = m; e.hidden = false; };
 
 $('#lockForm').addEventListener('submit', async ev => {
   ev.preventDefault();
   const u = $('#lockUser').value, p = $('#lockPass').value;
   $('#lockBtn').disabled = true;
   try {
-    if (!hasAccount(store)) {
+    if (firstRun()) {
       if (!u.trim()) return lockErr('اكتب اسم مستخدم.');
       if (p.length < 6) return lockErr('الباسورد لازم يكون ٦ حروف أو أكتر.');
       if (p !== $('#lockPass2').value) return lockErr('الباسوردين مش زي بعض.');
-      await createAccount(store, u, p);
-    } else if (!(await verifyLogin(store, u, p))) {
-      return lockErr('اسم المستخدم أو الباسورد غلط.');
+      await backend.createAccount(u, p);
+    } else if (!(await backend.login(u, p))) {
+      return lockErr(backend.mode === 'cloud' ? 'الإيميل أو الباسورد غلط، أو مفيش نت.' : 'اسم المستخدم أو الباسورد غلط.');
     }
-    setLoggedIn(store); unlock();
+    await unlock();
   } catch {
-    lockErr('المتصفح ده مش بيدعم تسجيل الدخول. افتح التطبيق من لينك https.');
+    lockErr('حصلت مشكلة في الدخول. اتأكد من النت وجرّب تاني.');
   } finally { $('#lockBtn').disabled = false; }
 });
 $('#forgotBtn').addEventListener('click', () => {
@@ -177,10 +208,17 @@ $('#forgotBtn').addEventListener('click', () => {
     box.dataset.confirm = '1';
     return lockErr('مفيش طريقة نرجّع بيها الباسورد. لو دوست "نسيت الباسورد؟" تاني، هيتمسح الحساب وكل المهام وبيانات البراند من الجهاز ده، وتعمل حساب جديد.');
   }
-  box.dataset.confirm = ''; resetAll(store); showLock();
+  box.dataset.confirm = ''; backend.reset(); showLock();
 });
-$('#logoutBtn').addEventListener('click', () => { logout(store); showLock(); });
+$('#logoutBtn').addEventListener('click', async () => { await backend.logout(); tasks = []; profile = {}; showLock(); });
 
-if (hasAccount(store) && isLoggedIn(store)) unlock(); else showLock();
+(async () => {
+  renderTeam(); renderBoard(); renderProfile();
+  const b = await pickBackend();
+  if (!b) { showLock(); return lockErr('مقدرناش نوصل لقاعدة البيانات. اتأكد من النت وافتح التطبيق تاني.'); }
+  backend = b;
+  backend.subscribe(() => { clearTimeout(refresh.h); refresh.h = setTimeout(refresh, 300); });
+  if (await backend.restore()) await unlock(); else showLock();
+})();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
