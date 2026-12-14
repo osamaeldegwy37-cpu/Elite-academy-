@@ -51,7 +51,7 @@ window.supabase = { createClient: () => {
   return { from,
     storage: { from: bucket => ({
       createSignedUrl: async p => ({ data: { signedUrl: img }, error: null }),
-      upload: async (p, file, o) => { db.uploads.push({ bucket, path: p, size: file.size, type: o && o.contentType }); return { error: null }; },
+      upload: async (p, file, o) => { if (String(file.name).includes('boom')) return { error: { message: 'net' } }; db.uploads.push({ bucket, path: p, size: file.size, type: o && o.contentType }); return { error: null }; },
       remove: async ps => { db.removed.push(...ps); return { error: null }; } }) },
     channel: () => { const ch = { on(_, __, cb) { subs.push(cb); return ch; }, subscribe() { return ch; } }; return ch; },
     auth: {
@@ -80,6 +80,7 @@ async function login(p, url = BASE) {
   await p.fill('#lockUser', 'boss@co.com'); await p.fill('#lockPass', 'pass1234'); await p.click('#lockBtn');
   await p.waitForFunction(() => !document.body.classList.contains('locked'));
 }
+const toastHas = (p, re) => p.waitForFunction(src => { const t = document.querySelector('#toast'); return t && !t.hidden && new RegExp(src).test(t.textContent); }, re.source, { timeout: 5000 });
 const toastText = p => p.waitForSelector('#toast:not([hidden])').then(() => p.textContent('#toast'));
 
 (async () => {
@@ -115,6 +116,19 @@ const toastText = p => p.waitForSelector('#toast:not([hidden])').then(() => p.te
     await p.waitForFunction(() => window.__db.messages.length === 2);
     const lib = await p.evaluate(() => window.__db.library_files);
     assert.equal(lib.length, 1); assert.match(lib[0].path, /^chat\//);
+
+    // نوع مش مدعوم يترفض وقت الاختيار
+    await p.setInputFiles('#chatFiles', { name: 'run.exe', mimeType: 'application/x-msdownload', buffer: PNG });
+    await toastHas(p, /نوع الملف ده مش مدعوم/);
+    assert.equal(await p.locator('#chatChips .file-chip').count(), 0);
+
+    // لو ملف فشل في الرفع، مفيش حاجة تتضاف للمكتبة ولا رسالة تتبعت
+    await p.setInputFiles('#chatFiles', [{ name: 'tmpl2.png', mimeType: 'image/png', buffer: PNG }, { name: 'boom.png', mimeType: 'image/png', buffer: PNG }]);
+    await p.click('#chatChips [data-star]');
+    await p.click('#chatSend');
+    await toastHas(p, /الرفع فشل/);
+    assert.equal(await p.evaluate(() => window.__db.library_files.length), 1, 'no library row when a later upload fails');
+    assert.equal(await p.evaluate(() => window.__db.messages.length), 2);
     assert.deepEqual(errors, []);
     await ctx.close();
   }

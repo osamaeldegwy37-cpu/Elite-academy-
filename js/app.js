@@ -2,7 +2,7 @@ import { DEPARTMENTS, EMPLOYEES } from './data.js';
 import { STATUSES, createTask, moveTask, deleteTask } from './board.js';
 import { fillPrompt } from './prompts.js';
 import { makeLocal } from './local.js';
-import { makeCloud, MAX_FILE } from './cloud.js';
+import { makeCloud, MAX_FILE, fileAllowed, BAD_TYPE } from './cloud.js';
 import * as CFG from './config.js';
 import { makePages } from './pages.js';
 const { SUPABASE_URL, SUPABASE_KEY } = CFG;
@@ -96,11 +96,9 @@ async function sendChat(text) {
   if (pending.length) {
     send.textContent = 'جاري الرفع…';
     try {
-      for (const p of pending) {
-        const up = await backend.uploadFile(p.file, 'chat');
-        if (p.star) await backend.addLibrary({ path: up.path, label: p.file.name, type: up.type });
-        files.push(up);
-      }
+      // نرفع كل الملفات الأول، وبعدها بس نضيف اللي عليهم ⭐ للمكتبة
+      for (const p of pending) files.push(await backend.uploadFile(p.file, 'chat'));
+      for (const [i, p] of pending.entries()) if (p.star) await backend.addLibrary({ path: files[i].path, label: p.file.name, type: files[i].type });
     } catch (e) { toast(e.message || 'الرفع فشل، اتأكد من النت'); send.disabled = false; send.textContent = 'إرسال'; return; }
     send.textContent = 'إرسال';
     pending.forEach(p => p.url && URL.revokeObjectURL(p.url)); pending = []; renderChips();
@@ -121,6 +119,7 @@ $('#chatAttach').addEventListener('click', () => $('#chatFiles').click());
 $('#chatFiles').addEventListener('change', ev => {
   for (const file of ev.target.files) {
     if (file.size > MAX_FILE) { toast('الملف أكبر من 50 ميجا'); continue; }
+    if (!fileAllowed(file)) { toast(BAD_TYPE); continue; }
     pending.push({ file, star: false, url: file.type.startsWith('image/') ? URL.createObjectURL(file) : '' });
   }
   ev.target.value = ''; renderChips();
@@ -143,6 +142,7 @@ $('#libFile').addEventListener('change', async ev => {
   const file = ev.target.files[0]; ev.target.value = '';
   if (!file) return;
   if (file.size > MAX_FILE) return toast('الملف أكبر من 50 ميجا');
+  if (!fileAllowed(file)) return toast(BAD_TYPE);
   const label = prompt('اسم قصير للملف ده (مثلاً: تمبلت بوست، لوجو)', file.name.replace(/\.[^.]+$/, ''));
   if (label === null) return;
   try {

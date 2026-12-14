@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeCloud, displayName } from '../js/cloud.js';
+import { makeCloud, displayName, fileAllowed } from '../js/cloud.js';
 
 // عميل Supabase مزيف بيسجل الاستدعاءات
 function fakeClient({ rows = [], profile = null, session = null, loginError = null, msgs = [] } = {}) {
@@ -89,6 +89,18 @@ test('uploadFile rejects > 50 MB without touching storage', async () => {
   const c = fakeClient();
   await assert.rejects(makeCloud(c).uploadFile(file('big.mp4', 52428801, 'video/mp4'), 'chat'), /الملف أكبر من 50 ميجا/);
   assert.equal(c.calls.filter(x => x.upload).length, 0);
+});
+test('uploadFile refuses unsupported file types without touching storage', async () => {
+  const c = fakeClient();
+  await assert.rejects(makeCloud(c).uploadFile(file('run.exe', 1000, 'application/x-msdownload'), 'chat'), /نوع الملف ده مش مدعوم/);
+  await assert.rejects(makeCloud(c).uploadFile(file('page.html', 1000, 'text/html'), 'chat'), /نوع الملف ده مش مدعوم/);
+  assert.equal(c.calls.filter(x => x.upload).length, 0);
+});
+test('fileAllowed takes images, video, pdf, zip and design/font files even with no type', () => {
+  for (const f of [file('a.png', 1), file('c.mp4', 1, 'video/mp4'), file('d.pdf', 1, 'application/pdf'), file('t.psd', 1, ''),
+    file('l.ai', 1, ''), file('x.fig', 1, ''), file('f.ttf', 1, ''), file('g.OTF', 1, ''), file('s.svg', 1, 'image/svg+xml'), file('k.zip', 1, 'application/x-zip-compressed')])
+    assert.equal(fileAllowed(f), true, f.name);
+  for (const f of [file('run.exe', 1, ''), file('x.js', 1, 'text/javascript'), file('noext', 1, '')]) assert.equal(fileAllowed(f), false, f.name);
 });
 test('uploadFile stores under chat/<uuid>/ in uploads bucket', async () => {
   const c = fakeClient();

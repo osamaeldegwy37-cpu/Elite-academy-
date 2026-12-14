@@ -4,6 +4,11 @@ const fromRow = r => ({ id: r.id, title: r.title, employeeId: r.employee_id, sta
   result: r.result || '', files: Array.isArray(r.files) ? r.files : [] });
 const msgRow = r => ({ id: r.id, role: r.role, content: r.content, status: r.status, files: Array.isArray(r.files) ? r.files : [], postId: r.post_id || null, createdAt: r.created_at });
 export const MAX_FILE = 52428800;
+// الأنواع المسموحة: صور، فيديو، PDF، ZIP، وملفات التصميم والخطوط
+const OK_EXT = /\.(png|jpe?g|gif|webp|heic|svg|mp4|mov|webm|m4v|pdf|zip|psd|ai|fig|ttf|otf|woff2?)$/i;
+const OK_TYPE = /^(image\/|video\/)|^application\/(pdf|zip|x-zip-compressed)$/;
+export const BAD_TYPE = 'نوع الملف ده مش مدعوم (صور، فيديو، PDF، ZIP، أو ملفات تصميم وخطوط بس)';
+export const fileAllowed = f => OK_EXT.test(String(f?.name || '')) || OK_TYPE.test(String(f?.type || ''));
 const safeName = n => String(n).replace(/[^\w.\-]+/g, '_').slice(-120);
 const rows = async q => { const { data, error } = await q; if (error) throw error; return data || []; };
 const ok = ({ error }) => { if (error) throw error; };
@@ -51,6 +56,7 @@ export function makeCloud(client) {
     social: true,
     async uploadFile(file, folder) {
       if (file.size > MAX_FILE) throw new Error('الملف أكبر من 50 ميجا');
+      if (!fileAllowed(file)) throw new Error(BAD_TYPE);
       const path = `${folder}/${crypto.randomUUID()}/${safeName(file.name)}`;
       const type = file.type || 'application/octet-stream';
       const { error } = await client.storage.from('uploads').upload(path, file, { contentType: type });
