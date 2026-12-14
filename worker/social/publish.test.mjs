@@ -144,3 +144,14 @@ test('instagram gets at most 10 images', async () => {
   await pub.publishPost(sb.db.posts[0]);
   assert.equal(calls[0][1].imageUrls.length, 10);
 });
+
+test('stopping the team mid-post stops the remaining targets of a shift post', async () => {
+  const { sb, meta, pub } = setup();
+  const orig = meta.publishFacebook;
+  meta.publishFacebook = async a => { sb.db.settings[0] = { id: 1, team_enabled: false }; return orig(a); };
+  const [post] = await pub.duePosts();
+  const r = await pub.publishPost(post);
+  assert.deepEqual(r, { published: 1, failed: 1 });
+  assert.equal(target(sb, 'T2').status, 'failed');
+  assert.equal(target(sb, 'T2').error, 'اتوقف: الفريق متوقف');
+});

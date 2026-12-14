@@ -52,6 +52,8 @@ export function makeShift({ sb, meta, publisher, runClaude, WORK, now = () => ne
     let sent = 0;
     if (fresh.length) {
       const decisions = parseDecisions(await runClaude(buildCommentsPrompt(fresh, rules, acc.name), { json: true }));
+      // لو صاحب الشركة وقّف الفريق وإحنا بنفكر، مانكتبش حاجة ونسيب الكومنتات للمرة الجاية
+      if (!(await teamOn())) return 0;
       for (const d of decisions) {
         const c = fresh.find(x => x.id === d.comment_id);
         if (!c) continue;
@@ -104,6 +106,7 @@ ${weekly?.[0]?.summary ? `ملخص الأسبوع اللي فات (استفيد 
     if (!pack) return null;
     const chosen = pack.files.map(n => files.find(f => f.name === n)).filter(Boolean);
     const review = parseReview(await runClaude(buildReviewPrompt({ captions: pack.captions, fileNames: pack.files }, rules), { json: true }));
+    if (!(await teamOn())) { log('الفريق اتوقف قبل الكارت'); return null; }
     const id = randomUUID();
     const post = { id, origin: 'shift', title: pack.title, files: chosen.length ? chosen : files.slice(0, 10), review, slot, status: 'proposed', explicit: false, created_at: now().toISOString() };
     check(await sb.from('posts').insert(post));

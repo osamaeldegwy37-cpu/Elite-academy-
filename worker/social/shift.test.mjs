@@ -162,3 +162,22 @@ test('weekly summary only on Sunday, once', async () => {
   await sun.shift.run();
   assert.equal(sun.sb.db.activity.filter(a => a.kind === 'weekly').length, 1);
 });
+
+test('stopping the team while the designer works leaves no card behind', async () => {
+  const r = setup();
+  r.hooks.onClaude = p => { if (p.includes('"المصمم"')) r.sb.db.settings[0] = { id: 1, team_enabled: false }; };
+  const out = await r.shift.run();
+  assert.equal(out.proposals, 0);
+  assert.equal(r.sb.db.posts.length, 0);
+  assert.ok(!msgs(r.sb).some(m => m.includes('بوست مقترح')));
+});
+
+test('stopping the team while comments are read writes no decisions and keeps them for later', async () => {
+  const r = setup({ rules: { mode: 'off' }, comments: [C('c1', 'حلو'), C('c2', 'المنتج وصل بايظ')],
+    decisions: [{ comment_id: 'c1', action: 'reply', text: 'شكراً' }, { comment_id: 'c2', action: 'escalate', text: '' }] });
+  r.hooks.onClaude = p => { if (p.includes('الكومنتات الجديدة')) r.sb.db.settings[0] = { id: 1, team_enabled: false }; };
+  await r.shift.run();
+  assert.equal(r.sb.db.comment_replies.length, 0);
+  assert.ok(!msgs(r.sb).some(m => m.includes('كومنت محتاج ردك')));
+  assert.ok(!r.sb.db.social_accounts[0].last_comment_check);
+});

@@ -52,7 +52,7 @@ export function makePublisher({ sb, meta, tiktok, now = () => new Date(), log = 
   }
 
   async function publishPost(post) {
-    const { data: settings } = await sb.from('settings').select('*').eq('id', 1).maybeSingle();
+    const teamOn = async () => { const { data } = await sb.from('settings').select('*').eq('id', 1).maybeSingle(); return data?.team_enabled !== false; };
     const { data: accList } = await sb.from('social_accounts').select('*');
     const accounts = Object.fromEntries((accList || []).map(a => [a.id, a]));
     const { data: targets } = await sb.from('post_targets').select('*').eq('post_id', post.id);
@@ -66,7 +66,7 @@ export function makePublisher({ sb, meta, tiktok, now = () => new Date(), log = 
       const fail = async msg => { failed++; await upd({ status: 'failed', error: msg }); };
       if (!acc) { await fail('الصفحة اتفصلت'); continue; }
       try {
-        const g = gate({ rules: effectiveRules(acc, accounts), teamEnabled: settings?.team_enabled !== false, counts: await counts(acc.id), date: now(), explicit });
+        const g = gate({ rules: effectiveRules(acc, accounts), teamEnabled: explicit ? true : await teamOn(), counts: await counts(acc.id), date: now(), explicit });
         if (!g.ok) { await fail(`اتوقف: ${g.reason}`); continue; }
         const token = await readToken(acc);
         let res = null;
